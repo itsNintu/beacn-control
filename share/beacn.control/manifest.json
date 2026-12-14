@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "beacn.control",
   "name": "BEACN Control",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "itsNintu",
   "license": "MIT",
   "description": "Control BEACN Mix knobs, audio routing and Mic processing.",

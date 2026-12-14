@@ -2,11 +2,11 @@
 
 **Use your BEACN Mic and Mix on Linux.** Put Discord on one knob, your browser on another, and keep the other two for your mic and speakers. Tune your voice, change the screen on the Mix, and switch outputs from a native Qt panel or the Omarchy bar.
 
-[Download v0.2.0](https://github.com/itsNintu/beacn-control/releases/latest) · [Install](#install) · [Screenshots](#screenshots) · [Mix layouts](#mix-display) · [Shortcuts](#shortcuts) · [MIT license](LICENSE)
+[Download v0.2.1](https://github.com/itsNintu/beacn-control/releases/latest) · [Install](#install) · [Screenshots](#screenshots) · [Mix layouts](#mix-display) · [Shortcuts](#shortcuts) · [MIT license](LICENSE)
 
 ![BEACN Control showing four assigned channels and mic controls alongside the matching monochrome faders on an illustrated Mix](docs/beacn-control.png)
 
-**[Try the interactive Mix preview](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/mix-preview.html)** · Download the HTML file and open it locally. Drag a fader, click a channel to mute it, or choose **Hybrid** and turn a simulated knob. The preview runs offline without hardware.
+**[Try the interactive Mix preview](https://github.com/itsNintu/beacn-control/releases/download/v0.2.1/mix-preview.html)** · Download the HTML file and open it locally. Drag a fader, click a channel to mute it, or choose **Hybrid** and turn a simulated knob. The preview runs offline without hardware.
 
 ## Supported hardware
 
@@ -27,11 +27,11 @@ Start with a Linux desktop running a systemd user session and PipeWire with `pip
 
 ### Arch Linux and Omarchy
 
-Download the [x86-64 package](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/beacn-control-0.2.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/SHA256SUMS) into the same directory. Open a terminal there and run
+Download the [x86-64 package](https://github.com/itsNintu/beacn-control/releases/download/v0.2.1/beacn-control-0.2.1-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/itsNintu/beacn-control/releases/download/v0.2.1/SHA256SUMS) into the same directory. Open a terminal there and run
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-sudo pacman -U ./beacn-control-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./beacn-control-0.2.1-1-x86_64.pkg.tar.zst
 beacn-setup
 beacn
 ```
