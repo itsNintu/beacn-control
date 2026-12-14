@@ -435,6 +435,17 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(find("overview"));
         window->resize(340, 400);
+        QTest::keyClick(window, Qt::Key_D);
+        QTRY_VERIFY(find("mixLayouts"));
+        auto layout = [&] { return backend.state().value("settings").toMap().value("layout").toString(); };
+        QCOMPARE(layout(), QString("faders"));
+        for (const auto &[fraction, mode] : QList<QPair<qreal, QString>>{
+            {.28, "dials"}, {.5, "bigType"}, {.72, "focus"}, {.9, "hybrid"}, {.1, "faders"}}) {
+            click("mixLayouts", fraction);
+            QTRY_COMPARE(layout(), mode);
+        }
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(find("overview"));
         QTRY_VERIFY(find("view")->property("contentHeight").toInt() > 400);
         QTRY_COMPARE(find("view")->width(), 310.0);
         for (const auto &name : {"assign-0", "mute-0", "knobSlider-3", "track-gain"}) {

@@ -8,7 +8,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Instant};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
@@ -21,6 +21,7 @@ pub enum Command {
     Bind { knob: usize, targets: Vec<String> },
     Rename { knob: usize, name: String },
     Color { knob: usize, color: u32 },
+    Layout { value: settings::Layout },
     Dim { value: u16 },
     Brightness { value: u8 },
     Step { value: u8 },
@@ -53,6 +54,7 @@ pub struct Model {
     pub mix_error: String,
     pub mic_error: String,
     monitor_restore: Option<f32>,
+    last_knob: Option<(usize, Instant)>,
 }
 
 impl Model {
@@ -79,6 +81,7 @@ impl Model {
             mix_error: String::new(),
             mic_error: String::new(),
             monitor_restore: None,
+            last_knob: None,
         })
     }
     pub fn attach(&mut self, mic: Option<Mic>) {
@@ -224,6 +227,8 @@ impl Model {
     pub fn scene(&self) -> Scene {
         Scene {
             frame: self.frame(),
+            layout: self.settings.layout,
+            last_knob: self.last_knob,
             brightness: self.settings.brightness,
             dim_seconds: self.settings.dim,
         }
@@ -307,6 +312,9 @@ impl Model {
             if !self.demo {
                 next.save(&settings::path()?)?;
             }
+            if next.layout != self.settings.layout {
+                self.last_knob = None;
+            }
             self.settings = next;
         }
         Ok(())
@@ -316,14 +324,18 @@ impl Model {
         use Command::*;
         match c {
             Level { knob, value } => {
-                return self.level(
+                self.level(
                     &next.knobs.get(knob).context("Invalid knob")?.targets,
                     value,
-                );
+                )?;
+                self.last_knob = Some((knob, Instant::now()));
+                return Ok(());
             }
             Mute { knob } => {
                 let targets = &next.knobs.get(knob).context("Invalid knob")?.targets;
-                return self.mute(targets, !self.frame()[knob].muted);
+                self.mute(targets, !self.frame()[knob].muted)?;
+                self.last_knob = Some((knob, Instant::now()));
+                return Ok(());
             }
             SourceLevel { key, value } => return self.level(&[key], value),
             SourceMute { key } => {
@@ -347,6 +359,7 @@ impl Model {
                     .context("Invalid knob")?
                     .clone()
             }
+            Layout { value } => next.layout = value,
             Brightness { value } => next.brightness = value,
             Dim { value } => next.dim = value,
             Step { value } => next.step = value,

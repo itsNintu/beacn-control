@@ -49,6 +49,19 @@ def check(root):
     assert shot.stat().st_size > 10000, proc.stderr
     assert "qrc:" not in proc.stderr, proc.stderr
 
+    initial = command("status")
+    assert initial["settings"]["layout"] == "faders"
+    for layout in ["dials", "bigType", "focus", "hybrid", "faders"]:
+        changed = send("layout", value=layout)
+        assert changed["settings"] == dict(initial["settings"], layout=layout)
+        assert changed["knobs"] == initial["knobs"]
+        assert changed["values"] == initial["values"]
+        preview = root / (layout + ".jpg")
+        command("preview", preview, layout)
+        assert preview.read_bytes().startswith(b"\xff\xd8")
+    command("send", '{"op":"layout","value":"unknown"}', ok=False)
+    assert command("status")["settings"] == initial["settings"]
+
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sub:
         sub.settimeout(3)
         sub.connect(str(path))

@@ -9,6 +9,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Layout {
+    #[default]
+    Faders,
+    Dials,
+    BigType,
+    Focus,
+    Hybrid,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Binding {
@@ -21,6 +32,7 @@ pub struct Binding {
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub knobs: [Binding; 4],
+    pub layout: Layout,
     pub brightness: u8,
     pub dim: u16,
     pub step: u8,
@@ -40,6 +52,7 @@ impl Default for Settings {
                     _ => 0xd5a7fc,
                 },
             }),
+            layout: Layout::Faders,
             brightness: 42,
             dim: 180,
             step: 2,
@@ -145,11 +158,19 @@ impl Settings {
 mod tests {
     use super::*;
     #[test]
+    fn older_profiles_keep_their_controls_and_get_faders() {
+        let old: Settings = serde_json::from_str(r#"{"brightness":73,"step":4}"#).unwrap();
+        assert_eq!(old.layout, Layout::Faders);
+        assert_eq!((old.brightness, old.step), (73, 4));
+        assert!(serde_json::from_str::<Settings>(r#"{"layout":"unknown"}"#).is_err());
+    }
+    #[test]
     fn survives_restart_without_including_mic_settings() {
         let dir = env::temp_dir().join(format!("beacn-config-test-{}", std::process::id()));
         let file = dir.join("mix.json");
         let mut cfg = Settings::default();
         cfg.knobs[2].name = "Web".into();
+        cfg.layout = Layout::BigType;
         cfg.save(&file).unwrap();
         let saved = fs::read_to_string(&file).unwrap();
         assert!(!saved.contains("gain"));

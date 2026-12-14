@@ -69,14 +69,19 @@ fn main() -> Result<()> {
         ["watch"] => watch()?,
         ["status"] => query(r#"{"op":"status"}"#)?,
         ["send", json] => query(json)?,
-        ["preview", path] => {
+        ["preview", path] | ["preview", path, _] => {
             let renderer = display::Display::new()?;
-            let example = model::Model::new(true)?;
-            fs::write(path, renderer.preview(&example.frame())?)?;
+            let mut scene = model::Model::new(true)?.scene();
+            if let Some(name) = args.get(2) {
+                scene.layout = serde_json::from_value(serde_json::json!(name))
+                    .context("Choose faders, dials, bigType, focus or hybrid")?;
+            }
+            let view = scene.view(std::time::Instant::now());
+            fs::write(path, renderer.preview(&scene.frame, view)?)?;
         }
         ["--version"] => println!("beacnctl {}", env!("CARGO_PKG_VERSION")),
         [] | ["--help"] => println!(
-            "beacnctl serve [--demo] | status | send JSON | watch | demo | preview FILE.jpg"
+            "beacnctl serve [--demo] | status | send JSON | watch | demo | preview FILE.jpg [faders|dials|bigType|focus|hybrid]"
         ),
         _ => bail!("Unknown command. See beacnctl --help"),
     }

@@ -1,5 +1,6 @@
 use crate::{
-    display::{Display, Frame, WIDTH},
+    display::{Display, Frame, View, WIDTH},
+    settings::Layout,
     usb::{Link, Model},
 };
 use anyhow::{Result, ensure};
@@ -12,6 +13,7 @@ use std::{
 const POLL: Duration = Duration::from_millis(30);
 const KEEP_ALIVE: Duration = Duration::from_secs(1);
 const LONG_PRESS: Duration = Duration::from_millis(550);
+const FOCUS_TIME: Duration = Duration::from_millis(1600);
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
@@ -97,8 +99,37 @@ fn image_packets(jpeg: &[u8], index: usize) -> impl Iterator<Item = [u8; 1024]> 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
     pub frame: Frame,
+    pub layout: Layout,
+    pub last_knob: Option<(usize, Instant)>,
     pub brightness: u8,
     pub dim_seconds: u16,
+}
+
+impl Scene {
+    pub fn view(&self, now: Instant) -> View {
+        match self.layout {
+            Layout::Faders => View::Faders,
+            Layout::Dials => View::Dials,
+            Layout::BigType => View::BigType,
+            Layout::Focus => View::Focus(self.last_knob.map_or(0, |(i, _)| i)),
+            Layout::Hybrid => match self.last_knob {
+                Some((i, at)) if now.saturating_duration_since(at) < FOCUS_TIME => View::Focus(i),
+                _ => View::Dials,
+            },
+        }
+    }
+}
+
+// A focus readout spans the whole screen. Other channel changes only
+// affect their own column, even in the footer of the focus view.
+fn invalidate(dirty: &mut [bool; 4], view: View, old: &Frame, new: &Frame) {
+    if matches!(view, View::Focus(i) if old[i] != new[i]) {
+        dirty.fill(true);
+    } else {
+        for i in 0..4 {
+            dirty[i] |= old[i] != new[i];
+        }
+    }
 }
 
 pub struct Mixer {
@@ -155,7 +186,10 @@ fn drive(
     link.send(&[0, 0, 0, 0xf1])?;
     thread::sleep(Duration::from_millis(250));
     let polled = link.version > 0x12000050;
-    let mut last_frame: [Option<crate::display::Strip>; 4] = std::array::from_fn(|_| None);
+    let mut uploaded: [Vec<u8>; 4] = Default::default();
+    let mut online = false;
+    let mut view = scene.view(Instant::now());
+    let mut dirty = [true; 4];
     let mut current_brightness = 0;
     let mut last_touch = Instant::now();
     let mut next_read = last_touch;
@@ -165,7 +199,6 @@ fn drive(
         ..Knobs::default()
     };
     let mut cursor = 0;
-    let _ = events.send(Event::Online(link.firmware()));
     loop {
         let now = Instant::now();
         if now >= next_ping {
@@ -211,28 +244,40 @@ fn drive(
             link.send(&[0, 0, 0, 4, target, 0, 0, 0])?;
             current_brightness = target;
         }
-        let dirty = (0..4)
-            .map(|n| (n + cursor) % 4)
-            .find(|&i| last_frame[i].as_ref() != Some(&scene.frame[i]));
-        if let Some(i) = dirty {
-            let jpeg = display.column(&scene.frame[i])?;
-            // An image is one transaction. Never check for cancellation,
-            // enqueue a different image or drop USB between these packets.
-            for packet in image_packets(&jpeg, i) {
-                link.send(&packet)?;
-            }
-            last_frame[i] = Some(scene.frame[i].clone());
-            cursor = (i + 1) % 4;
-            thread::sleep(Duration::from_millis(10));
+        // The existing knob poll also handles Hybrid's return to the dials.
+        let next_view = scene.view(now);
+        if next_view != view {
+            view = next_view;
+            dirty.fill(true);
         }
-        let delay = if dirty.is_some() {
+        let column = (0..4).map(|n| (n + cursor) % 4).find(|&i| dirty[i]);
+        if let Some(i) = column {
+            let jpeg = display.column(&scene.frame, view, i)?;
+            if jpeg != uploaded[i] {
+                // Finish the entire image transaction before switching columns.
+                for packet in image_packets(&jpeg, i) {
+                    link.send(&packet)?;
+                }
+                uploaded[i] = jpeg;
+                if !online && uploaded.iter().all(|col| !col.is_empty()) {
+                    let _ = events.send(Event::Online(link.firmware()));
+                    online = true;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            dirty[i] = false;
+            cursor = (i + 1) % 4;
+        }
+        let delay = if column.is_some() {
             Duration::ZERO
         } else {
             next_read.saturating_duration_since(Instant::now())
         };
         match rx.recv_timeout(delay) {
             Ok(latest) => {
-                scene = rx.try_iter().last().unwrap_or(latest);
+                let next = rx.try_iter().last().unwrap_or(latest);
+                invalidate(&mut dirty, view, &scene.frame, &next.frame);
+                scene = next;
                 last_touch = Instant::now();
             }
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
@@ -244,6 +289,61 @@ fn drive(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Command, Model};
+
+    #[test]
+    fn hybrid_returns_after_the_last_adjustment_even_without_audio_changes() {
+        let mut m = Model::new(true).unwrap();
+        m.apply(Command::Layout {
+            value: Layout::Hybrid,
+        })
+        .unwrap();
+        assert_eq!(m.scene().view(Instant::now()), View::Dials);
+        m.physical(Event::Turn(1, -1)).unwrap();
+        let scene = m.scene();
+        let (_, at) = scene.last_knob.unwrap();
+        assert_eq!(scene.view(at), View::Focus(1));
+        m.apply(Command::Level { knob: 2, value: 38 }).unwrap();
+        let scene = m.scene();
+        let (_, last) = scene.last_knob.unwrap();
+        assert_eq!(
+            scene.view(last + Duration::from_millis(1599)),
+            View::Focus(2)
+        );
+        assert_eq!(scene.view(last + Duration::from_millis(1600)), View::Dials);
+        m.apply(Command::Layout {
+            value: Layout::Focus,
+        })
+        .unwrap();
+        m.physical(Event::Click(3)).unwrap();
+        assert_eq!(
+            m.scene().view(last + Duration::from_secs(60)),
+            View::Focus(3)
+        );
+        m.apply(Command::Layout {
+            value: Layout::Faders,
+        })
+        .unwrap();
+        assert_eq!(m.scene().view(last), View::Faders);
+    }
+
+    #[test]
+    fn only_a_changed_focus_readout_needs_all_four_columns() {
+        let before = Model::new(true).unwrap().frame();
+        let mut after = before.clone();
+        after[2].level += 1;
+        for view in [View::Faders, View::Dials, View::BigType, View::Focus(1)] {
+            let mut dirty = [false; 4];
+            invalidate(&mut dirty, view, &before, &after);
+            assert_eq!(dirty, [false, false, true, false]);
+            invalidate(&mut dirty, view, &after, &after);
+            assert!(dirty[2]);
+        }
+        let mut dirty = [false; 4];
+        invalidate(&mut dirty, View::Focus(2), &before, &after);
+        assert_eq!(dirty, [true; 4]);
+    }
+
     #[test]
     fn horizontal_column_uses_unpadded_length_and_offset() {
         for n in [1, 1020, 1021, 8177] {

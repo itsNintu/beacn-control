@@ -13,14 +13,26 @@ A native Linux panel for BEACN Mix and BEACN Mic. Set up four physical knobs, mi
 Open the mixer icon in the Omarchy bar or launch **BEACN Control**. The initial layout is system output, BEACN Mic, Chromium and Discord, from left to right.
 
 - Turn a knob or drag its slider to change volume. Press the knob or click its icon to mute. Turning a muted knob keeps it muted.
-- Click a channel name to assign a device, group several applications, set a label or pick a color. If an app is missing, play audio in it. An idle assignment becomes active when the app plays again.
-- Open **Audio & display** using the settings icon. Choose an alternate output to enable press-and-hold switching. You can also adjust the Mix display brightness, dim time and volume step.
+- Click a channel name to assign a device, group several applications, set a label or pick a panel color. If an app is missing, play audio in it. An idle assignment becomes active when the app plays again.
+- Open **Audio & display** using the settings icon or **D**. Choose the Mix layout, brightness, idle dim time and volume step. Choose an alternate output to enable press-and-hold switching.
 - Select **Use as input** to make the BEACN Mic the default recording device. Input volume and mute act on Linux audio. Mic gain, direct monitoring, processing, EQ, headphone settings and lighting go to the hardware.
 - Press **?** for shortcuts. **1** through **4** mute the corresponding channels, **Ctrl+1** through **Ctrl+4** edit their assignments, and **Esc** returns to the overview.
 
-<img src="docs/mix.jpg" width="660" alt="Preview of the four columns rendered for the physical BEACN Mix screen">
+## Mix display
 
-The screenshots and display preview use simulated settings. The bars show volume settings. The EQ graph estimates the filter response at 48 kHz. The app never records or analyzes audio samples.
+<img src="docs/mix.jpg" width="660" alt="Four monochrome faders with channel icons, names and levels on the BEACN Mix">
+
+Choose a layout under **Audio & display → Mix display**. The selection takes effect immediately and is saved for the next session. All layouts use monochrome Pixelarticons and compact uppercase labels. Each channel stays aligned with its physical knob.
+
+| Layout | What you see |
+| --- | --- |
+| Faders | Four vertical faders with square-ended tracks. This is the default. |
+| Dials | A ring around each channel icon and a marker at the current level. |
+| Big type | Large percentages and thin horizontal tracks. |
+| Focus | The last channel you adjusted fills the screen. All four levels remain visible below. |
+| Hybrid | Dials at rest. Adjusting a channel brings up Focus until 1.6 seconds after the last change. |
+
+The screenshots and display preview use simulated settings. The faders show volume settings. The EQ graph estimates the filter response at 48 kHz. The app never records or analyzes audio samples.
 
 ## Supported hardware
 
@@ -52,6 +64,7 @@ beacn                 # Compact desktop panel
 beacn --window        # Resizable window
 beacn --demo          # Simulated controls, independent of the service
 beacnctl status       # Live JSON snapshot
+beacnctl preview /tmp/mix.jpg dials  # Render a sample layout without USB
 ```
 
 You can try the simulated version before installing by running `bin/build` and then `build/beacn --demo`.
