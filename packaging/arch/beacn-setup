@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Enable the packaged service and optional Omarchy widget for this login.
+set -euo pipefail
+bar=true
+case ${1:-} in
+    --no-bar) bar=false ;;
+    "") ;;
+    *) echo 'Usage: beacn-setup [--no-bar]' >&2; exit 2 ;;
+esac
+if (( EUID == 0 )); then
+    echo 'Run beacn-setup as your desktop user.' >&2
+    exit 1
+fi
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+if [[ -e $config/systemd/user/beacn.service ]]; then
+    echo "A user service already exists at $config/systemd/user/beacn.service. Use the source installer to update that installation." >&2
+    exit 1
+fi
+id=beacn.control
+target=/usr/share/beacn/$id
+link=$config/omarchy/plugins/$id
+if ! command -v omarchy-shell >/dev/null || ! omarchy-shell shell ping >/dev/null 2>&1; then
+    bar=false
+fi
+if "$bar"; then
+    if [[ ( -e $link || -L $link ) && $(readlink "$link" || true) != "$target" ]]; then
+        echo "A different widget owns $link. Use --no-bar to leave it alone." >&2
+        exit 1
+    fi
+    omarchy plugin validate "$target"
+fi
+systemctl --user daemon-reload
+systemctl --user enable --now beacn.service
+if "$bar"; then
+    mkdir -p "$(dirname "$link")"
+    if [[ ! -L $link ]]; then ln -s "$target" "$link"; fi
+    omarchy-shell shell rescanPlugins >/dev/null
+    omarchy bar put "$id" --section right --before omarchy.audio
+fi
+echo 'BEACN Control is ready. Open it from your launcher or run beacn.'

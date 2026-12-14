@@ -1,0 +1,41 @@
+pkgname=beacn-control
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Native Linux controls for BEACN Mic and Mix with an optional Omarchy bar widget'
+url='https://github.com/itsNintu/beacn-control'
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'libgcc' 'libstdc++' 'libglvnd' 'hicolor-icon-theme' 'libusb' 'libpulse'
+         'qt6-base>=6.12' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'fontconfig' 'ttf-font' 'systemd')
+optdepends=('omarchy: integrated bar controls' 'pipewire-pulse: audio routing using PipeWire')
+makedepends=('cmake' 'rust' 'gcc' 'make' 'pkgconf' 'python')
+checkdepends=('dbus')
+options=('!debug' '!lto')
+source=("$url/releases/download/v$pkgver/$pkgname-$pkgver-source.tar.gz")
+sha256sums=('@SHA256@')
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build --remap-path-prefix=$HOME=/home/build"
+    export CXXFLAGS="$CXXFLAGS -ffile-prefix-map=$srcdir=/build"
+    bin/build
+    python packaging/arch/notices.py > build/Rust-LICENSES
+}
+
+check() {
+    cd "$srcdir/$pkgname-$pkgver"
+    QT_QPA_PLATFORM=offscreen dbus-run-session -- ctest --test-dir build --output-on-failure
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    DESTDIR="$pkgdir" cmake --install build --prefix /usr
+    local usr="$pkgdir/usr"
+    install -Dm755 packaging/arch/beacn-setup "$usr/bin/beacn-setup"
+    install -Dm644 share/70-beacn.rules "$usr/lib/udev/rules.d/70-beacn.rules"
+    install -Dm644 build/Rust-LICENSES "$usr/share/licenses/beacn/Rust-LICENSES"
+    install -Dm644 README.md "$usr/share/doc/$pkgname/README.md"
+    install -Dm644 share/beacn.service "$usr/lib/systemd/user/beacn.service"
+    sed -i 's|%h/.local/bin/beacnctl|/usr/bin/beacnctl|' "$usr/lib/systemd/user/beacn.service"
+    rm "$usr/share/beacn/beacn.service"
+}

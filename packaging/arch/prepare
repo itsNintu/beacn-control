@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Export one committed tree and generate its matching Arch recipe.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+dest=${1:-dist}
+mkdir -p "$dest"
+version=$(git show HEAD:Cargo.toml | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n1)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a release version in Cargo.toml' >&2; exit 1; }
+base="beacn-control-$version"
+archive="$dest/$base-source.tar.gz"
+git archive --format=tar --prefix="$base/" HEAD | gzip -n > "$archive"
+digest=$(sha256sum "$archive" | cut -c1-64)
+git show HEAD:packaging/arch/PKGBUILD.in | sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$digest/g" > "$dest/PKGBUILD"
+printf 'Prepared %s and %s/PKGBUILD\n' "$archive" "$dest"

@@ -3,6 +3,7 @@ name = "beacnctl"
 version = "0.1.0"
 edition = "2024"
 description = "USB control and native audio routing for BEACN Mic and Mix on Linux"
+repository = "https://github.com/itsNintu/beacn-control"
 license = "MIT"
 publish = false
 
