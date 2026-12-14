@@ -1,103 +1,177 @@
 # BEACN Control
 
-A native Linux panel for BEACN Mix and BEACN Mic. Set up four physical knobs, mix applications, and adjust the microphone directly from the Omarchy bar. The desktop launcher opens the same controls on other Linux desktops.
+**Use your BEACN Mic and Mix on Linux.** Put Discord on one knob, your browser on another, and keep the other two for your mic and speakers. Tune your voice, change the screen on the Mix, and switch outputs from a native Qt panel or the Omarchy bar.
 
-<p>
-  <img src="docs/overview.png" width="31%" alt="Four mixer channels and microphone controls">
-  <img src="docs/assignment.png" width="31%" alt="Naming a knob and assigning audio sources">
-  <img src="docs/equalizer.png" width="31%" alt="Microphone EQ with a frequency response preview">
-</p>
+[Download v0.1.0](https://github.com/itsNintu/beacn-control/releases/latest) · [Install](#install) · [Screenshots](#screenshots) · [Mix layouts](#mix-display) · [Shortcuts](#shortcuts) · [MIT license](LICENSE)
 
-## Start here
+![BEACN Control showing four assigned channels and mic controls alongside the matching monochrome faders on an illustrated Mix](docs/beacn-control.png)
 
-Open the mixer icon in the Omarchy bar or launch **BEACN Control**. The initial layout is system output, BEACN Mic, Chromium and Discord, from left to right.
-
-- Turn a knob or drag its slider to change volume. Press the knob or click its icon to mute. Turning a muted knob keeps it muted.
-- Click a channel name to assign a device, group several applications, set a label or pick a panel color. If an app is missing, play audio in it. An idle assignment becomes active when the app plays again.
-- Open **Audio & display** using the settings icon or **D**. Choose the Mix layout, brightness, idle dim time and volume step. Choose an alternate output to enable press-and-hold switching.
-- Select **Use as input** to make the BEACN Mic the default recording device. Input volume and mute act on Linux audio. Mic gain, direct monitoring, processing, EQ, headphone settings and lighting go to the hardware.
-- Press **?** for shortcuts. **1** through **4** mute the corresponding channels, **Ctrl+1** through **Ctrl+4** edit their assignments, and **Esc** returns to the overview.
-
-## Mix display
-
-<img src="docs/mix.jpg" width="660" alt="Four monochrome faders with channel icons, names and levels on the BEACN Mix">
-
-Choose a layout under **Audio & display → Mix display**. The selection takes effect immediately and is saved for the next session. All layouts use monochrome Pixelarticons and compact uppercase labels. Each channel stays aligned with its physical knob.
-
-| Layout | What you see |
-| --- | --- |
-| Faders | Four vertical faders with square-ended tracks. This is the default. |
-| Dials | A ring around each channel icon and a marker at the current level. |
-| Big type | Large percentages and thin horizontal tracks. |
-| Focus | The last channel you adjusted fills the screen. All four levels remain visible below. |
-| Hybrid | Dials at rest. Adjusting a channel brings up Focus until 1.6 seconds after the last change. |
-
-The screenshots and display preview use simulated settings. The faders show volume settings. The EQ graph estimates the filter response at 48 kHz. The app never records or analyzes audio samples.
+**[Try the interactive Mix preview](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/mix-preview.html)** · Download the HTML file and open it locally. Drag a fader, click a channel to mute it, or choose **Hybrid** and turn a simulated knob. The preview runs offline without hardware.
 
 ## Supported hardware
 
-| Device | USB ID | Firmware used for development | Functions |
+| Device | USB ID | Firmware tested | Controls |
 | --- | --- | --- | --- |
-| BEACN Mix | `33ae:0004` | `1.2.0.83` | Four encoders, mute presses, hold to switch outputs, 800 × 480 display |
-| BEACN Mic | `33ae:0001` | `1.2.0.188` | Input gain, monitor, output gain, noise suppression, expander, compressor, de-esser, exciter, bass enhancement, nine-band mic EQ, headphone level and EQ, light ring |
+| **BEACN Mix** | `33ae:0004` | `1.2.0.83` | Four knobs, press to mute, hold to switch outputs, app groups, five screen layouts and idle dimming |
+| **BEACN Mic** | `33ae:0001` | `1.2.0.188` | Gain, monitoring, voice processing, nine-band EQ, headphone output and EQ, light ring |
 
-The two devices can be used independently. Support targets one of each. Mix Create and Studio are outside the current device list. The app leaves device firmware and USB audio mode alone. Older light patterns with unknown names keep their value until you choose a different pattern.
+Use either device on its own or one of each together. **Mix Create and Studio are currently unsupported.** [Request another model](https://github.com/itsNintu/beacn-control/issues/new?template=device-support.md).
 
-This is independent, experimental software. USB reads, knob polling and screen transfers have been exercised on the devices above. Physical turn direction, button feel and individual Mic changes need hands-on verification. Hardware edits can persist on the microphone. Only explicit edits write Mic parameters, and each write is read back. Startup reads the existing settings.
+This is an independent, experimental project tested on Omarchy. USB communication, knob polling and display transfers have been tested with the devices above. Hands-on reports about encoder direction, button behavior and mic settings are welcome. The app leaves firmware and USB audio mode alone.
 
-## Build and install
+## Install
 
-The local installer expects a Linux desktop with systemd user services, PipeWire with `pipewire-pulse` or a compatible PulseAudio server, and `~/.local/bin` on the desktop's PATH. Omarchy integration is optional.
+Start with a Linux desktop running a systemd user session and PipeWire with `pipewire-pulse`, or a compatible PulseAudio server. Omarchy is optional. Choose one installation method.
 
-On Arch Linux, install missing packages with the following command. Omit `rust` if you already use a recent stable Rust toolchain through mise or rustup.
+### Arch Linux and Omarchy
+
+Download the [x86-64 package](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/beacn-control-0.1.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/SHA256SUMS) into the same directory. Open a terminal there and run
 
 ```sh
-sudo pacman -S --needed base-devel cmake rust libusb libpulse qt6-base qt6-declarative qt6-svg qt6-wayland fontconfig ttf-dejavu python
+sha256sum --check --ignore-missing SHA256SUMS
+sudo pacman -U ./beacn-control-0.1.0-1-x86_64.pkg.tar.zst
+beacn-setup
+beacn
+```
+
+Run `beacn-setup` as your desktop user. It starts the user service and adds a mixer icon beside the audio control when the Omarchy shell is running. Use `beacn-setup --no-bar` to skip the widget. The package includes a USB access rule for the two supported device IDs. If a device was already plugged in, reconnect it when convenient.
+
+### Build from source
+
+You need current stable Rust with Cargo, a C++17 compiler, CMake 3.21 or newer, pkg-config, libusb, libpulse, fontconfig, a monospace font, Python 3 and Qt 6. The Qt build uses Core, GUI, Network, DBus, QML, Quick, Quick Controls, SVG and Test. Install the Qt Wayland plugin for Wayland sessions. The release was built with Qt 6.12.
+
+On Arch, install the build dependencies. If you already manage Rust with rustup or mise, omit `rust` from the package list.
+
+```sh
+sudo pacman -S --needed git base-devel cmake rust libusb libpulse fontconfig ttf-liberation \
+  qt6-base qt6-declarative qt6-svg qt6-wayland python
+```
+
+Build and run the tests, then try the native app with simulated hardware.
+
+```sh
+git clone https://github.com/itsNintu/beacn-control.git
+cd beacn-control
 bin/test
-bin/install
+build/beacn --demo
 ```
 
-The installer builds a release binary, installs under `~/.local`, enables `beacn.service` for the graphical session and adds the Omarchy widget when the shell is running. Use `bin/install --no-bar` to skip bar setup. Rerun the installer after updating the source.
+To use your devices, close the demo and run `bin/install` as your desktop user. It installs under `~/.local`, enables the user service and sets up the Omarchy widget when available. Keep `~/.local/bin` on your desktop session’s `PATH`. Use `bin/install --no-bar` for just the desktop app and service.
+
+## First mix
+
+1. **Pick a source.** Click a channel name. Choose a device, an app group or individual apps. If a program is missing, start playing audio in it. Pick several apps to move their volume together.
+2. **Set levels.** Turn a knob or drag its slider. Press the knob or click its icon to mute. Adjusting a muted channel keeps it muted. An idle app becomes active when it starts playing again.
+3. **Set up output switching.** Open **Audio & display** and choose a second output. Hold any knob to switch between your speakers and headphones.
+4. **Tune the mic.** Choose **Use as input** to make the BEACN Mic the default recording device. Start with gain and monitoring, then try **Voice processing** or **Microphone EQ**. Device edits take effect immediately and can persist on the mic.
+
+The desktop app and Omarchy dropdown share the same controls, with English, Danish and Arabic translations. Linux input volume and mute affect the audio server. Mic gain, monitoring, processing, headphone settings and lighting go to the microphone.
+
+## Screenshots
+
+| Knob assignment | Voice processing | Microphone EQ |
+| :---: | :---: | :---: |
+| [![Knob assignment with source list and panel colors](docs/assignment.png)](docs/assignment.png) | [![Noise suppression, expander and compressor controls](docs/voice.png)](docs/voice.png) | [![Nine-band microphone EQ and frequency response graph](docs/equalizer.png)](docs/equalizer.png) |
+
+<details>
+<summary>Audio routing, headphones and light ring</summary>
+
+| Audio & display | Headphones | Light ring |
+| :---: | :---: | :---: |
+| [![Layout picker, display brightness and audio devices](docs/audio-display.png)](docs/audio-display.png) | [![Headphone levels, output mode and EQ](docs/headphones.png)](docs/headphones.png) | [![Light patterns and separate mute and sleep states](docs/lighting.png)](docs/lighting.png) |
+
+</details>
+
+The [overview](docs/overview.png) and screenshots use the app’s demo data. The opening illustration pairs the desktop panel with the same 800 × 480 renderer used on the Mix. The EQ curve estimates the filter response at 48 kHz. The app never records or analyzes audio samples.
+
+## Mix display
+
+Select **Audio & display → Mix display**. The choice is saved immediately. Every layout uses monochrome icons and compact labels. The four positions line up with the physical knobs. Colors chosen in the assignment editor apply to the desktop and bar controls.
+
+| Faders · default | Dials |
+| :---: | :---: |
+| ![Vertical faders with level ticks](docs/mix.jpg) | ![Four rings showing knob positions](docs/mix-dials.jpg) |
+| **Big type** | **Focus** |
+| ![Large percentages with horizontal tracks](docs/mix-big-type.jpg) | ![Active output enlarged above four small channel levels](docs/mix-focus.jpg) |
+
+**Hybrid** starts with Dials, switches to Focus while you adjust a knob and returns 1.6 seconds after the last adjustment. The displays show volume settings. You can also change brightness, dim time and volume per step.
+
+## Shortcuts
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| `1`–`4` | Mute or unmute a channel | `Ctrl` + `1`–`4` | Assign a channel |
+| `M` | Mute or unmute BEACN Mic | `D` | Audio & display |
+| `V` | Voice processing | `E` | Microphone EQ |
+| `H` | Headphones | `L` | Light ring |
+| `R` | Read device settings | `?` | Show shortcuts |
+| `Esc` | Back | `Q` | Close the panel |
+
+## Terminal
 
 ```sh
-beacn                 # Compact desktop panel
-beacn --window        # Resizable window
-beacn --demo          # Simulated controls, independent of the service
-beacnctl status       # Live JSON snapshot
-beacnctl preview /tmp/mix.jpg dials  # Render a sample layout without USB
+beacn --window                       # Resizable desktop window
+beacn --demo                         # Simulated devices and audio
+beacnctl status                      # Current devices and levels as JSON
+beacnctl preview /tmp/mix.jpg dials  # Render a sample display without USB
 ```
 
-You can try the simulated version before installing by running `bin/build` and then `build/beacn --demo`.
+Preview layouts are `faders`, `dials`, `bigType`, `focus` and `hybrid`. To try the command protocol without changing live audio, use the simulated service. Knob numbers in JSON start at zero.
 
-### USB access
+```sh
+printf '%s\n' '{"op":"level","knob":0,"value":32}' '{"op":"mute","knob":2}' close | beacnctl demo
+```
 
-First try the app as your regular desktop user. On desktops without permission to open the vendor interfaces, the optional rule grants the active seat access to the two USB product IDs above.
+## Troubleshooting
+
+<details>
+<summary>The service is offline or a device is missing</summary>
+
+```sh
+systemctl --user status beacn.service
+journalctl --user -u beacn.service -b
+beacnctl status
+```
+
+Close any other controller that owns the device. After an upgrade, run `systemctl --user daemon-reload` and `systemctl --user restart beacn.service`. Use **Audio & display → Read device settings** to read the mic again.
+
+</details>
+
+<details>
+<summary>USB access denied after a source install</summary>
+
+From the project directory, install the optional rule for the active local user.
 
 ```sh
 sudo install -Dm644 share/70-beacn.rules /etc/udev/rules.d/70-beacn.rules
 sudo udevadm control --reload-rules
 ```
 
-Reconnect the devices when it is convenient to interrupt USB audio. Close any other controller that already owns the vendor interfaces. The app never takes the Mic's USB audio interfaces away from ALSA.
+Unplug and reconnect the affected device when you can interrupt its audio. The service claims only the vendor interfaces and leaves USB audio with ALSA.
 
-### Settings and troubleshooting
+</details>
 
-Knob assignments, colors and display preferences are stored in `~/.config/beacn/mix.json` or the equivalent XDG configuration directory. The service sends state to local clients over a private Unix socket under `$XDG_RUNTIME_DIR`. It makes no network requests.
+<details>
+<summary>Settings, updates and removal</summary>
 
-```sh
-systemctl --user status beacn.service
-journalctl --user -u beacn.service -b
-systemctl --user restart beacn.service
-```
+Knob assignments, panel colors and display preferences live in `~/.config/beacn/mix.json` or the equivalent XDG config directory. The service shares state over a private Unix socket under `$XDG_RUNTIME_DIR` and makes no network requests.
 
-Use **Audio & display → Read device settings** to re-read the Mic. Let the service shut down normally so it can finish the current image transfer. To stop using the controller, run `systemctl --user disable --now beacn.service` and, on Omarchy, `omarchy plugin disable beacn.control`. This keeps preferences for later.
+To update a source installation, pull the new code and rerun `bin/install`. For the Arch package, install the new package and rerun `beacn-setup`. Restart the user service after an upgrade.
 
-## Implementation and credits
+To stop using the app, run `systemctl --user disable --now beacn.service`. On Omarchy, disable the widget with `omarchy plugin disable beacn.control`. For a package installation, remove it with `sudo pacman -R beacn-control`. Your preferences stay in place.
 
-Rust handles USB, audio subscriptions, the physical display and settings. Qt Quick supplies one shared UI for the desktop and the Omarchy plugin. See [development notes](AGENTS.md) for the code map and hardware-free test commands.
+</details>
 
-[BEACN Utility](https://github.com/beacn-on-linux/beacn-utility) and [the community USB protocol reference](https://github.com/beacn-on-linux/beacn-lib/tree/v0.4.6) helped identify device messages. This implementation uses its own Rust protocol code and depends on neither project. The product interaction references were the [Mix guide](https://support.beacn.com/en-US/beacn-mix-setup-guide-282019) and [Mic guide](https://support.beacn.com/en-US/beacn-mic-setup-guide-282017).
+## Contributing
 
-The EQ preview uses the [W3C Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/). The desktop host uses the Omarchy app templates and the shell theme integration developed for Venus Control. Icons are from [Pixelarticons](https://github.com/halfmage/pixelarticons) under the [MIT license](share/Pixelarticons.LICENSE).
+[Report a bug](https://github.com/itsNintu/beacn-control/issues/new?template=bug-report.md) or [request device support](https://github.com/itsNintu/beacn-control/issues/new?template=device-support.md). Include your Linux distribution, BEACN model, firmware and the steps to reproduce. Remove serial numbers, personal paths and unrelated app names from logs.
 
-[MIT](LICENSE). This project is unaffiliated with BEACN.
+The [development guide](AGENTS.md) covers the Rust service, Qt panel, Omarchy plugin and local protocol. Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `bin/test` before opening a pull request. Tests use simulated devices.
+
+## Credits and license
+
+[BEACN Utility](https://github.com/beacn-on-linux/beacn-utility) and the [community USB protocol reference](https://github.com/beacn-on-linux/beacn-lib/tree/v0.4.6) helped identify device messages. BEACN Control implements its own Rust protocol and UI. The [Mix guide](https://support.beacn.com/en-US/beacn-mix-setup-guide-282019) and [Mic guide](https://support.beacn.com/en-US/beacn-mic-setup-guide-282017) informed the controls.
+
+The EQ preview uses the [W3C Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/). The desktop uses the Omarchy app templates by David Heinemeier Hansson and theme integration developed for [Venus Control](https://github.com/itsNintu/venus-control). [Pixelarticons](https://github.com/halfmage/pixelarticons) are by Gerrit Halfmann under the [MIT license](share/Pixelarticons.LICENSE). This software is based in part on the work of the Independent JPEG Group.
+
+[MIT licensed](LICENSE). BEACN Control is unaffiliated with BEACN.

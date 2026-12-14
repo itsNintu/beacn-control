@@ -28,6 +28,12 @@ The Qt tests drive the real controls with a simulated backend. The client integr
 
 Use `bin/install` to deploy locally when a change is ready. It updates the shared desktop and bar UI. Keep hardware tests scoped to the intended device. Prefer the demo for edits and an isolated silent stream for audio checks. Avoid changing someone’s default routes, Mic processing or monitoring level during verification. The service has no firmware or arbitrary USB command API.
 
+## Public demos and Arch packages
+
+Capture screenshots with `beacn --demo --window`. Keep personal device lists, audio sources and account details out of public images. The four still layouts can be rendered with `build/beacnctl preview /tmp/mix.jpg faders`, substituting `dials`, `bigType` or `focus`. Check the standalone `docs/mix-preview.html` against the Rust output after layout changes.
+
+`packaging/arch/prepare` exports the current commit to `dist/` and generates a matching PKGBUILD. Run `makepkg` in that directory as a regular user to build and test the package. The source archive and package version come from the committed tree. The Arch package uses a system-wide unit with a per-user service, while `bin/install` uses a unit under the user’s home directory.
+
 ## IPC
 
 `beacnctl status` returns a JSON snapshot. `beacnctl watch` bridges newline-delimited JSON for interactive hosts. `beacnctl demo` uses the same line format with synthetic state. Send `close` on its own line to close a client. The `Command` enum in `core/model.rs` defines request fields. Knobs are indexed from zero in the API.

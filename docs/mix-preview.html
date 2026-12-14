@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'"
+    />
+    <title>BEACN Control · Mix preview</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        color-scheme: dark;
+        background: #111;
+        color: #f2f2f2;
+        font:
+          15px/1.5 "CrimsonMono Nerd Font",
+          "JetBrainsMono Nerd Font",
+          monospace;
+      }
+      body {
+        max-width: 1200px;
+        margin: auto;
+        padding: 28px max(20px, 3vw);
+      }
+      header,
+      nav,
+      .legend,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 1px solid #333;
+        padding-bottom: 16px;
+      }
+      header span,
+      footer,
+      details {
+        font-size: 12px;
+        color: #aaa;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      h2 {
+        font-size: 16px;
+      }
+      nav {
+        margin: 20px 0;
+        justify-content: flex-start;
+        gap: 7px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        font-size: 14px;
+        padding: 8px 13px;
+        cursor: pointer;
+        background: #171717;
+        border: 1px solid #424242;
+      }
+      button:hover,
+      select:hover {
+        background: #252525;
+      }
+      button[aria-pressed="true"] {
+        background: #eee;
+        color: #111;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      main.single {
+        grid-template-columns: 1fr;
+        max-width: 802px;
+        margin: auto;
+      }
+      article,
+      .channel {
+        min-width: 0;
+      }
+      .legend {
+        margin-bottom: 8px;
+      }
+      .legend p,
+      .tip {
+        color: #aaa;
+        font-size: 13px;
+      }
+      .view {
+        border: 1px solid #303030;
+        background: #000;
+        aspect-ratio: 5/3;
+        overflow: hidden;
+        cursor: ns-resize;
+        user-select: none;
+        touch-action: none;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      section {
+        border-top: 1px solid #333;
+        margin-top: 24px;
+        padding-top: 18px;
+      }
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 24px;
+        margin-top: 18px;
+      }
+      .row {
+        flex-wrap: nowrap;
+        gap: 5px;
+      }
+      .channel input {
+        display: block;
+        accent-color: #eee;
+        width: 100%;
+        margin: 16px 0;
+        cursor: pointer;
+      }
+      .channel select {
+        width: 100%;
+        padding: 6px 8px;
+        font-size: 13px;
+      }
+      #reset {
+        padding: 4px 12px;
+        font-size: 13px;
+      }
+      footer {
+        margin-top: 26px;
+      }
+      details {
+        margin-top: 10px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+      @media (max-width: 720px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        .controls {
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+        }
+        .row {
+          font-size: clamp(12px, 3.6vw, 15px);
+        }
+        button {
+          padding: 7px 9px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        .legend p {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>BEACN Control / Mix preview</h1>
+      <span>800 × 480 · Simulated channels</span>
+    </header>
+    <nav aria-label="Mix display layout"></nav>
+    <main></main>
+    <noscript>Enable JavaScript to try the Mix layouts.</noscript>
+    <section>
+      <div class="legend">
+        <h2>Try the knobs</h2>
+        <button id="reset">Reset</button>
+      </div>
+      <p class="tip">
+        Drag up or down on a channel, scroll over it, or use its slider. Click a channel to mute or
+        unmute.
+      </p>
+      <div class="controls"></div>
+    </section>
+    <footer>This preview runs locally. It has no access to your devices, audio or network.</footer>
+    <details>
+      <summary>BEACN Control and Pixelarticons licenses</summary>
+      <pre>
+MIT License
+
+Copyright (c) 2026 itsNintu
+Copyright (c) David Heinemeier Hansson
+Copyright (c) 2019 Gerrit Halfmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Pixelarticons
+MIT License
+
+Copyright (c) 2019 Gerrit Halfmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre
+      >
+    </details>
+    <script>
+      "use strict";
+      // Self-contained illustration of the native layouts in core/display.rs.
+      const paths = {
+        "volume-3":
+          "M11 22H9v-2H7v-2h2V6H7V4h2V2h2v20Zm8 0h-6v-2h6v2Zm2-2h-2v-2h2v2ZM7 18H5v-2h2v2Zm10 0h-4v-2h4v2Zm6 0h-2V6h2v12ZM5 10H3v4h2v2H1V8h4v2Zm14 6h-2V8h2v8Zm-4-2h-2v-4h2v4ZM7 8H5V6h2v2Zm10 0h-4V6h4v2Zm4-2h-2V4h2v2Zm-2-2h-6V2h6v2Z",
+        "volume-x":
+          "M13 22h-2v-2H9v-2h2V6H9V4h2V2h2v20Zm-4-4H7v-2h2v2Zm-2-8H5v4h2v2H3V8h4v2Zm10.001 5.224h-2v-2H17v-2h-1.999v-2h2v2H19v2h-1.999v2Zm3.999 0h-2v-2h2v2Zm0-4h-2v-2h2v2ZM9 8H7V6h2v2Z",
+        mic: "M10 2h4v2h-4zM8 4h2v10H8zm2 10h4v2h-4zm4-10h2v10h-2zM4 10h2v6H4zm2 6h2v2H6zm2 2h8v2H8zm8-2h2v2h-2zm2-6h2v6h-2zm-7 10h2v2h-2z",
+        "mic-off":
+          "M10 2h4v2h-4zM8 8h2v6H8zm2 6h4v2h-4zm4-10h2v6h-2zM4 10h2v6H4zm2 6h2v2H6zm2 2h8v2H8zm8-2h2v2h-2zm-2-2h2v2h-2zm-2-2h2v2h-2zm-2-2h2v2h-2z M8 8h2v2H8zM6 6h2v2H6zM4 4h2v2H4zM2 2h2v2H2zm16 16h2v2h-2zm2 2h2v2h-2zm-2-10h2v4h-2zm-7 10h2v2h-2z",
+        globe:
+          "M6 2h12v2H6zm0 18h12v2H6zM4 4h2v2H4zm5 0h2v2H9zm0 14h2v2H9zm4 0h2v2h-2zM7 6h2v12H7zm8 0h2v12h-2zm-2-2h2v2h-2zm7 0h-2v2h2zM2 6h2v12H2zm20 0h-2v12h2zM4 18h2v2H4zm16 0h-2v2h2z M3 11h18v2H3z",
+        message: "M20 2H4v2h16zm0 14H6v2h14zm2-12h-2v12h2zM4 4H2v18h2zm2 14H4v2h2z",
+      };
+      const labels = ["Output", "BEACN Mic", "Chromium", "Discord"];
+      const icons = ["volume-3", "mic", "globe", "message"];
+      const bg = "#000000",
+        white = "#f2f2f2",
+        rail = "#303030",
+        fill = "#dedede",
+        dim = "#838383",
+        off = "#747474";
+      const font = "CrimsonMono Nerd Font, JetBrainsMono Nerd Font, monospace";
+      const names = ["Dials", "Big type", "Faders", "Focus"];
+      const hints = [
+        "A ring for each physical knob",
+        "Read levels from a distance",
+        "The default Mix layout",
+        "Enlarge the last knob you turned",
+      ];
+      const example = [46, 84, 38, 68];
+      const level = example.slice(),
+        status = Array(4).fill("live");
+      let active = 0;
+      const rect = (x, y, w, h, c, r = 0) =>
+        '<rect x="' +
+        x +
+        '" y="' +
+        y +
+        '" width="' +
+        w +
+        '" height="' +
+        h +
+        '" rx="' +
+        r +
+        '" fill="' +
+        c +
+        '"/>';
+      const text = (x, y, sz, label, ink = white, anchor = "middle", ls = 0) =>
+        '<text x="' +
+        x +
+        '" y="' +
+        y +
+        '" font-family="' +
+        font +
+        '" font-size="' +
+        sz +
+        '" font-weight="700" letter-spacing="' +
+        ls +
+        '" text-anchor="' +
+        anchor +
+        '" fill="' +
+        ink +
+        '">' +
+        label +
+        "</text>";
+      const glyph = (x, y, size, name, ink) =>
+        '<path transform="translate(' +
+        (x - size / 2) +
+        " " +
+        (y - size / 2) +
+        ") scale(" +
+        size / 24 +
+        ')" fill="' +
+        ink +
+        '" d="' +
+        paths[name] +
+        '"/>';
+      function channel(i) {
+        const idle = status[i] === "idle",
+          muted = status[i] === "muted",
+          live = !muted && !idle;
+        return {
+          title: labels[i],
+          value: level[i],
+          live,
+          muted,
+          idle,
+          col: idle ? off : white,
+          fg: idle ? dim : white,
+          icon: muted ? (i === 1 ? "mic-off" : "volume-x") : icons[i],
+          pct: live ? level[i] / 100 : 0,
+          label: idle ? "IDLE" : muted ? "MUTED" : level[i] + "%",
+        };
+      }
+      const head = (x, c, iconY = 36) =>
+        glyph(x, iconY, 18, c.icon, c.col) + text(x, 78, 17, c.title.toUpperCase(), c.fg, "middle", 1);
+      function arc(x, y, r, pct, ink, w) {
+        if (pct === 0) return "";
+        const theta = (t) => Math.PI * (0.75 + 1.5 * t),
+          at = (t) => x + Math.cos(theta(t)) * r + " " + (y + Math.sin(theta(t)) * r);
+        return (
+          '<path d="M ' +
+          at(0) +
+          " A " +
+          r +
+          " " +
+          r +
+          " 0 " +
+          (pct > 2 / 3 ? 1 : 0) +
+          " 1 " +
+          at(pct) +
+          '" fill="none" stroke="' +
+          ink +
+          '" stroke-width="' +
+          w +
+          '"/>'
+        );
+      }
+      function number(x, y, c, size = 22, pct = 16) {
+        if (!c.live) {
+          const sz = Math.max(17, Math.floor(size / 2));
+          return text(x, y + Math.round(sz * 0.36), sz, c.label, c.fg, "middle", 1);
+        }
+        const digits = String(c.value),
+          base = y + Math.round(size * 0.36),
+          gap = Math.round(size * 0.09);
+        return (
+          text(x - Math.round((pct * 0.6 + gap) / 2), base, size, digits) +
+          text(x + Math.round((digits.length * size * 0.6 + gap) / 2), base - 1, pct, "%")
+        );
+      }
+      function track(x, y, w, c, h) {
+        const span = Math.round(c.pct * w);
+        return (
+          rect(x, y, w, h, c.idle ? "#1d1d1d" : rail) +
+          (c.live ? rect(x, y, span, h, fill) + rect(x + span - 2, y - 5, 4, h + 10, white) : "")
+        );
+      }
+      function dials(i, x) {
+        const c = channel(i),
+          y = 254,
+          r = 73;
+        const degrees = 135 + c.pct * 270;
+        const mark =
+          '<g transform="translate(' +
+          x +
+          " " +
+          y +
+          ") rotate(" +
+          degrees +
+          ')">' +
+          rect(65, -2.5, 16, 5, white) +
+          "</g>";
+        return (
+          head(x, c, y) +
+          arc(x, y, r, 1, c.idle ? "#1d1d1d" : rail, 6) +
+          arc(x, y, r, c.pct, fill, 6) +
+          (c.live ? mark : "") +
+          number(x, 444, c)
+        );
+      }
+      function type(i, x) {
+        const c = channel(i);
+        return head(x, c) + number(x, 248, c, 56, 28) + track(x - 72, 395, 144, c, 6);
+      }
+      function focus() {
+        const c = channel(active);
+        let s =
+          head(400, c) +
+          number(400, 171, c, 100, 48) +
+          track(48, 269, 704, c, 8) +
+          rect(48, 323, 704, 1, "#1f1f1f");
+        for (let i = 0; i < 4; i++) {
+          const v = channel(i),
+            x = i * 200 + 100;
+          s += glyph(x, 365, 18, v.icon, v.col) + number(x, 413, v);
+          if (i === active) s += rect(x - 26, 451, 52, 3, v.fg);
+        }
+        return s;
+      }
+      function draw(view) {
+        let s = rect(0, 0, 800, 480, bg);
+        if (view === 3) return s + focus();
+        for (let i = 0; i < 4; i++) {
+          const x = i * 200;
+          if (i) s += rect(x, 32, 1, 416, "#1f1f1f");
+          s += [dials, type, faderStrip][view](i, x + 100);
+        }
+        return s;
+      }
+
+      function faderStrip(i, x) {
+        const c = channel(i);
+        let s = head(x, c);
+        for (let n = 0; n <= 10; n++) {
+          const major = n % 5 === 0,
+            w = major ? 16 : 8,
+            h = major ? 2 : 1;
+          const ink = c.idle ? "#262626" : major ? "#858585" : "#535353";
+          const row = 402 - n * 29 - (major ? 1 : 0);
+          s += rect(x - 34 - w, row, w, h, ink) + rect(x + 34, row, w, h, ink);
+        }
+        s += rect(x - 4, 108, 8, 298, c.idle ? "#1d1d1d" : rail);
+        if (c.live) {
+          const y = 402 - Math.round(290 * c.pct);
+          s +=
+            rect(x - 4, y, 8, 406 - y, fill) +
+            rect(x - 31, y - 11, 62, 22, bg) +
+            rect(x - 28, y - 8, 56, 16, white, 2) +
+            rect(x - 25, y - 1, 50, 2, "#242424");
+        }
+        return s + number(x, 444, c);
+      }
+      function svg(view) {
+        return (
+          '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">' +
+          draw(view) +
+          "</svg>"
+        );
+      }
+      const $ = (s) => document.querySelector(s),
+        el = (tag, container) => container.appendChild(document.createElement(tag));
+      let mode = 0,
+        focusTimer = null,
+        focusShowing = false;
+      const cards = [],
+        tabs = [],
+        controls = [];
+
+      const titles = ["Compare", ...names, "Hybrid"];
+      function showMode(n) {
+        mode = n;
+        clearTimeout(focusTimer);
+        focusShowing = false;
+        $("main").classList.toggle("single", n !== 0);
+        tabs.forEach((b, i) => b.setAttribute("aria-pressed", i === n));
+        refresh();
+      }
+      for (const n of [3, 1, 2, 4, 5, 0]) {
+        const b = el("button", $("nav"));
+        b.textContent = titles[n];
+        b.onclick = () => showMode(n);
+        tabs[n] = b;
+      }
+      function refresh() {
+        cards.forEach(({ card, view, title, hint }, i) => {
+          card.hidden = mode !== 0 && mode !== i + 1 && !(mode === 5 && i === 0);
+          if (card.hidden) return;
+          const index = mode === 5 && focusShowing ? 3 : i;
+          title.textContent = mode === 5 ? "Hybrid" : names[i];
+          hint.textContent =
+            mode === 5 ? "Dials return 1.6 seconds after the last adjustment." : hints[i];
+          view.innerHTML = svg(index);
+        });
+        controls.forEach(({ range, menu, readout }, i) => {
+          range.value = level[i];
+          menu.value = status[i];
+          readout.textContent = level[i] + "%";
+        });
+      }
+      function change(i) {
+        active = i;
+        if (mode === 5) {
+          clearTimeout(focusTimer);
+          focusShowing = true;
+          focusTimer = setTimeout(() => {
+            focusShowing = false;
+            refresh();
+          }, 1600);
+        }
+        refresh();
+      }
+      function turn(i, n) {
+        level[i] = Math.min(100, Math.max(0, Math.round(n)));
+        if (status[i] === "idle") status[i] = "live";
+        change(i);
+      }
+      function hit(e, view) {
+        const b = view.getBoundingClientRect();
+        if (
+          (view === cards[3].view || (mode === 5 && focusShowing)) &&
+          e.clientY < b.y + b.height * 0.69
+        )
+          return active;
+        return Math.min(3, Math.max(0, Math.floor(((e.clientX - b.x) / b.width) * 4)));
+      }
+      for (let i = 0; i < 4; i++) {
+        const card = el("article", $("main")),
+          legend = el("div", card),
+          view = el("div", card);
+        const title = el("h2", legend),
+          hint = el("p", legend);
+        legend.className = "legend";
+        view.className = "view";
+        cards.push({ card, title, hint, view });
+        let pointer = null;
+        view.onpointerdown = (e) => {
+          if (e.button !== 0 || !e.isPrimary) return;
+          const k = hit(e, view);
+          pointer = { k, y: e.clientY, initial: level[k], moved: false };
+          view.setPointerCapture(e.pointerId);
+        };
+        view.onpointermove = (e) => {
+          if (!pointer) return;
+          if (Math.abs(pointer.y - e.clientY) > 3) pointer.moved = true;
+          if (pointer.moved) {
+            const distance =
+              i === 2
+                ? (view.querySelector("svg").getBoundingClientRect().height * 290) / 480
+                : view.clientHeight / 2;
+            turn(pointer.k, pointer.initial + ((pointer.y - e.clientY) * 100) / distance);
+          }
+        };
+        view.onpointerup = () => {
+          if (pointer && !pointer.moved) {
+            const k = pointer.k;
+            status[k] = status[k] === "live" ? "muted" : "live";
+            change(k);
+          }
+          pointer = null;
+        };
+        view.onpointercancel = () => {
+          pointer = null;
+        };
+        view.addEventListener(
+          "wheel",
+          (e) => {
+            if (e.ctrlKey || !e.deltaY) return;
+            e.preventDefault();
+            const k = hit(e, view);
+            turn(k, level[k] - Math.sign(e.deltaY) * 2);
+          },
+          { passive: false },
+        );
+        const box = el("div", $(".controls"));
+        box.className = "channel";
+        const row = el("div", box);
+        row.className = "row";
+        const label = el("label", row);
+        label.textContent = labels[i];
+        label.htmlFor = "slider" + i;
+        const readout = el("output", row);
+        readout.setAttribute("for", label.htmlFor);
+        const range = el("input", box);
+        range.type = "range";
+        range.min = 0;
+        range.max = 100;
+        range.id = label.htmlFor;
+        range.oninput = () => turn(i, Number(range.value));
+        const menu = el("select", box);
+        menu.setAttribute("aria-label", labels[i] + " status");
+        for (const s of ["Live", "Muted", "Idle"]) menu.add(new Option(s, s.toLowerCase()));
+        menu.onchange = () => {
+          status[i] = menu.value;
+          change(i);
+        };
+        controls.push({ box, range, menu, readout });
+      }
+
+      $("#reset").onclick = () => {
+        example.forEach((v, i) => {
+          level[i] = v;
+          status[i] = "live";
+        });
+        active = 0;
+        showMode(mode);
+      };
+      window.onkeydown = (e) => {
+        if (e.key === "Escape" && e.target.tagName !== "SELECT") showMode(0);
+      };
+      showMode(3);
+    </script>
+  </body>
+</html>

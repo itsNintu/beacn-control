@@ -34,7 +34,9 @@ package() {
     install -Dm755 packaging/arch/beacn-setup "$usr/bin/beacn-setup"
     install -Dm644 share/70-beacn.rules "$usr/lib/udev/rules.d/70-beacn.rules"
     install -Dm644 build/Rust-LICENSES "$usr/share/licenses/beacn/Rust-LICENSES"
-    install -Dm644 README.md "$usr/share/doc/$pkgname/README.md"
+    install -Dm644 -t "$usr/share/doc/$pkgname" README.md AGENTS.md LICENSE
+    install -Dm644 -t "$usr/share/doc/$pkgname/docs" docs/*.jpg docs/*.png docs/mix-preview.html
+    install -Dm644 -t "$usr/share/doc/$pkgname/share" share/Pixelarticons.LICENSE
     install -Dm644 share/beacn.service "$usr/lib/systemd/user/beacn.service"
     sed -i 's|%h/.local/bin/beacnctl|/usr/bin/beacnctl|' "$usr/lib/systemd/user/beacn.service"
     rm "$usr/share/beacn/beacn.service"
