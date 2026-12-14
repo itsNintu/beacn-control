@@ -1,0 +1,4 @@
+interface:
+  display_name: "BEACN Panel"
+  short_description: "Develop the shared Qt audio panel and Omarchy dropdown"
+  default_prompt: "Use $beacn-panel to check the EQ editor and keyboard focus in the desktop and dropdown panels."

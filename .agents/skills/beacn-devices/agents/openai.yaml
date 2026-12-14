@@ -1,0 +1,4 @@
+interface:
+  display_name: "BEACN Devices"
+  short_description: "Test Mic controls, knob actions and audio routing"
+  default_prompt: "Use $beacn-devices to verify a knob assignment and mute behavior in the simulated service."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "BEACN Mix Display"
+  short_description: "Render and verify the monochrome Mix screen layouts"
+  default_prompt: "Use $beacn-mix-display to render the Mix layouts and check the faders, labels and Hybrid transition."

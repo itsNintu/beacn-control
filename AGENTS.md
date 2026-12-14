@@ -2,6 +2,14 @@
 
 This repository is the independent sibling of Venus Control. It uses the same compact Omarchy interaction patterns. It has no dependency on the camera project. Treat the linked BEACN community projects as protocol research only. Keep application design, packet handling and UI code independent.
 
+## Pick the relevant guide
+
+- [Devices and audio](.agents/skills/beacn-devices/SKILL.md) covers the Rust service, Mic settings, physical knob events, audio routing and isolated tests. Use `$beacn-devices`.
+- [Mix screen](.agents/skills/beacn-mix-display/SKILL.md) covers the monochrome renderer, five layouts, USB updates and offline preview. Use `$beacn-mix-display` for the physical display.
+- [Desktop and bar](.agents/skills/beacn-panel/SKILL.md) covers the shared Qt panel, Omarchy dropdown, localization and client lifecycle. Use `$beacn-panel` for on-screen controls.
+
+The supported hardware is the original Mix (`33ae:0004`) and Mic (`33ae:0001`). Either can be absent. Mix Create and Studio need separate protocol verification. Use [the README](README.md) for dependencies and user-facing behavior.
+
 ## Code map
 
 - `core/usb.rs` checks the USB model, interface and endpoint descriptors. Only the vendor interfaces are claimed.
@@ -26,7 +34,7 @@ omarchy agent look app --size 470x790 --keys E -- ./build/beacn --demo --window
 
 The Qt tests drive the real controls with a simulated backend. The client integration test creates a private runtime directory and starts a simulated service. `build/beacnctl preview /tmp/beacn-mix.jpg` produces a display preview from synthetic values. For new icons, run `bin/icons /path/to/unpacked/pixelarticons` with the free 2.4.2 npm package, librsvg and ImageMagick installed.
 
-Use `bin/install` to deploy locally when a change is ready. It updates the shared desktop and bar UI. Keep hardware tests scoped to the intended device. Prefer the demo for edits and an isolated silent stream for audio checks. Avoid changing someone’s default routes, Mic processing or monitoring level during verification. The service has no firmware or arbitrary USB command API.
+For an intended local deployment, `bin/install` updates the desktop and bar UI and enables the user service. It can restart the service when the binary or unit changes. Keep hardware tests scoped to the intended device. Prefer the demo for edits and an isolated silent stream for audio checks. Avoid changing someone’s default routes, Mic processing or monitoring level during verification. The service has no firmware or arbitrary USB command API.
 
 ## Public demos and Arch packages
 
