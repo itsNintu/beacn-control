@@ -14,7 +14,7 @@ The supported hardware is the original Mix (`33ae:0004`) and Mic (`33ae:0001`). 
 
 - `core/usb.rs` checks the USB model, interface and endpoint descriptors. Only the vendor interfaces are claimed.
 - `core/mic.rs` lists allowed, typed Mic keys. `core/mix.rs` owns encoder reports and finishes every screen transaction before switching columns or shutting down. `core/display.rs` renders the 800 × 480 display in four independently updated columns.
-- `core/audio.rs` subscribes to PipeWire through libpulse. `core/model.rs` maps device and UI actions to the same live graph. `core/service.rs` owns the local socket and reconnection logic.
+- `core/audio.rs` subscribes to PipeWire through libpulse. `core/model.rs` maps device and UI actions to the same live graph. `core/service.rs` owns the local socket and reconnection logic. `share/beacn.path` wakes the service on device changes. Keep detection event-driven and exit when the last supported device leaves.
 - `src/ui/` is shared by both hosts. `src/backend.cpp` and `share/beacn.control/Session.qml` each run one line-oriented client while the panel is open. Keep interactive controls in the dropdown. Preserve generous equal gaps around separators, plain text for external labels, the native palette, and sliders that retain the last pointer position until readback.
 - `bin/stage-panel` generates a versioned QML import path. Rebuild and install from the repository so Quickshell sees the new path. Editing files in the installed plugin will not change the source.
 
@@ -40,7 +40,7 @@ For an intended local deployment, `bin/install` updates the desktop and bar UI a
 
 Capture screenshots with `beacn --demo --window`. Keep personal device lists, audio sources and account details out of public images. The four still layouts can be rendered with `build/beacnctl preview /tmp/mix.jpg faders`, substituting `dials`, `bigType` or `focus`. Check the standalone `docs/mix-preview.html` against the Rust output after layout changes.
 
-`packaging/arch/prepare` exports the current commit to `dist/` and generates a matching PKGBUILD. Run `makepkg` in that directory as a regular user to build and test the package. The source archive and package version come from the committed tree. The Arch package uses a system-wide unit with a per-user service, while `bin/install` uses a unit under the user’s home directory.
+`packaging/arch/prepare` exports the current commit to `dist/` and generates a matching PKGBUILD. Run `makepkg` in that directory as a regular user to build and test the package. The source archive and package version come from the committed tree. The Arch package provides the service and path units under `/usr/lib/systemd/user`. The source installer puts them under `~/.config/systemd/user`.
 
 ## IPC
 

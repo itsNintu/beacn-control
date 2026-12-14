@@ -161,6 +161,13 @@ FocusScope {
                     text: backend.failed ? strings.t("BEACN service is offline") : strings.t("Connecting…")
                     font.pixelSize: theme.font.title
                 }
+                Ink {
+                    visible: backend.failed && !board.dropdown
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: board.dim
+                    text: strings.t("Connect a BEACN Mic or Mix to start automatically.")
+                }
                 ActionButton {
                     visible: backend.failed
                     text: strings.t("Reconnect")

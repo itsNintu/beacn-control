@@ -8,7 +8,7 @@ use crate::{
     usb,
 };
 use anyhow::{Context, Result, ensure};
-use crossbeam_channel::{Receiver, Sender, bounded, select, tick, unbounded};
+use crossbeam_channel::{Receiver, Sender, after, bounded, never, select, unbounded};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -21,10 +21,6 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
     thread,
     time::{Duration, Instant},
 };
@@ -134,29 +130,43 @@ struct Hardware {
     audio: Sender<Update>,
     events: Sender<Event>,
     mix: Option<Mixer>,
-    retry: Instant,
+    retry: Receiver<Instant>,
+    failures: usize,
+    audio_retry: Receiver<Instant>,
 }
 
 impl Hardware {
-    fn scan(&mut self, m: &mut Model, force: bool) {
-        if m.demo {
+    fn connect_audio(&mut self, m: &mut Model) {
+        self.audio_retry = never();
+        if m.demo || m.driver.is_some() {
             return;
         }
-        if m.driver.is_none() {
-            match Driver::spawn(self.audio.clone()) {
-                Ok(driver) => m.driver = Some(driver),
-                Err(e) => m.graph.error = e.to_string(),
+        match Driver::spawn(self.audio.clone()) {
+            Ok(driver) => m.driver = Some(driver),
+            Err(e) => {
+                m.graph.error = e.to_string();
+                self.audio_retry = after(Duration::from_secs(5));
             }
         }
-        let found = usb::Model::Mic.location();
-        if found != m.mic.as_ref().and_then(Mic::location) {
+    }
+
+    // Access and firmware initialization can lag behind the kernel's event.
+    // Exhaust a small retry budget, then wait for hotplug or manual refresh.
+    fn retry_usb(&mut self) {
+        if let Some(&ms) = [400, 1500, 5000].get(self.failures) {
+            self.retry = after(Duration::from_millis(ms));
+            self.failures += 1;
+        }
+    }
+
+    fn scan(&mut self, m: &mut Model, devices: usb::Devices) {
+        self.retry = never();
+        if devices.mic != m.mic.as_ref().and_then(Mic::location) {
             m.attach(None);
         }
-        if found.is_none() {
+        if devices.mic.is_none() {
             m.mic_error.clear();
-        }
-        let ready = force || Instant::now() >= self.retry;
-        if found.is_some() && m.mic.is_none() && ready {
+        } else if m.mic.is_none() {
             match Mic::open() {
                 Ok(mic) => {
                     m.attach(Some(mic));
@@ -164,20 +174,20 @@ impl Hardware {
                 }
                 Err(err) => {
                     m.mic_error = format!("{err:#}");
-                    self.retry = Instant::now() + Duration::from_secs(5);
+                    self.retry_usb();
                 }
             }
         }
-        if self.mix.is_none() {
-            if usb::Model::Mix.location().is_none() {
-                m.mix_error.clear();
-            } else if ready {
-                match Mixer::start(self.events.clone(), m.scene()) {
-                    Ok(mixer) => self.mix = Some(mixer),
-                    Err(err) => {
-                        m.mix_error = err.to_string();
-                        self.retry = Instant::now() + Duration::from_secs(5);
-                    }
+        if devices.mix.is_none() {
+            self.mix = None;
+            m.mix_version.clear();
+            m.mix_error.clear();
+        } else if self.mix.is_none() {
+            match Mixer::start(self.events.clone(), m.scene()) {
+                Ok(mixer) => self.mix = Some(mixer),
+                Err(err) => {
+                    m.mix_error = err.to_string();
+                    self.retry_usb();
                 }
             }
         }
@@ -186,60 +196,89 @@ impl Hardware {
 
 enum Wake {
     Scan,
+    ConnectAudio,
     Client(Incoming),
     Audio(Update),
     Hardware(Event),
 }
 
+// Signals must wake the blocking select even on a completely quiet desktop.
+fn shutdown_signal() -> Result<Receiver<()>> {
+    use signal_hook::{
+        consts::{SIGHUP, SIGINT, SIGTERM},
+        iterator::Signals,
+    };
+    let mut signals = Signals::new([SIGTERM, SIGINT, SIGHUP])?;
+    let (tx, rx) = bounded(1);
+    thread::Builder::new()
+        .name("shutdown".into())
+        .spawn(move || {
+            if signals.forever().next().is_some() {
+                let _ = tx.send(());
+            }
+        })?;
+    Ok(rx)
+}
+
 pub fn serve(demo: bool) -> Result<()> {
+    // Subscribe before enumeration so a plug during startup cannot be lost.
+    let hotplug = if demo { never() } else { usb::watch()? };
+    let initial = if demo {
+        usb::Devices::default()
+    } else {
+        usb::Devices::detect()?
+    };
+    if !demo && !initial.connected() {
+        return Ok(());
+    }
+    let stopping = shutdown_signal()?;
     let mut model = Model::new(demo)?;
     let (requests, _lock) = listen()?;
-    let stopping = Arc::new(AtomicBool::new(false));
-    for signal in [
-        signal_hook::consts::SIGTERM,
-        signal_hook::consts::SIGINT,
-        signal_hook::consts::SIGHUP,
-    ] {
-        signal_hook::flag::register(signal, stopping.clone())?;
-    }
     let (audio, changes) = unbounded();
     let (events, knobs) = unbounded();
     let mut hardware = Hardware {
         audio,
         events,
         mix: None,
-        retry: Instant::now(),
+        retry: never(),
+        failures: 0,
+        audio_retry: never(),
     };
     let mut clients = HashMap::<u64, Client>::new();
+    hardware.connect_audio(&mut model);
+    if !demo {
+        hardware.scan(&mut model, initial);
+    }
     let mut scene = model.scene();
-    hardware.scan(&mut model, true);
-    let heartbeat = tick(Duration::from_secs(1));
     let mut last_update = String::new();
-    while !stopping.load(Ordering::Relaxed) {
+    loop {
         let mut alert = None;
         let wake = select! {
-            recv(heartbeat) -> _ => Wake::Scan,
+            recv(stopping) -> _ => break,
+            recv(hotplug) -> msg => {
+                msg.context("USB event monitor stopped")?;
+                hardware.failures = 0;
+                hardware.retry = after(Duration::from_millis(200));
+                continue;
+            },
+            recv(hardware.retry) -> _ => Wake::Scan,
+            recv(hardware.audio_retry) -> _ => Wake::ConnectAudio,
             recv(requests) -> msg => Wake::Client(msg?),
             recv(changes) -> msg => Wake::Audio(msg?),
             recv(knobs) -> msg => Wake::Hardware(msg?),
         };
         match wake {
             Wake::Scan => {
-                let location = model.mic.as_ref().and_then(Mic::location);
-                let errors = (
-                    model.mix_error.clone(),
-                    model.mic_error.clone(),
-                    model.graph.error.clone(),
-                );
-                hardware.scan(&mut model, false);
-                if location == model.mic.as_ref().and_then(Mic::location)
-                    && errors.0 == model.mix_error
-                    && errors.1 == model.mic_error
-                    && errors.2 == model.graph.error
-                {
-                    continue;
+                let devices = usb::Devices::detect()?;
+                if !devices.connected() {
+                    for client in clients.values_mut().filter(|c| c.watch) {
+                        client.send(r#"{"event":"unplugged"}"#);
+                    }
+                    break;
                 }
+                hardware.scan(&mut model, devices);
             }
+            Wake::ConnectAudio => hardware.connect_audio(&mut model),
             Wake::Client(Incoming::New(id, stream)) => {
                 clients.insert(
                     id,
@@ -266,8 +305,15 @@ pub fn serve(demo: bool) -> Result<()> {
                     continue;
                 }
                 let result = parse(&line).and_then(|cmd| {
-                    if matches!(cmd, Command::Refresh) {
-                        hardware.scan(&mut model, true);
+                    if !demo && matches!(cmd, Command::Refresh) {
+                        hardware.failures = 0;
+                        hardware.connect_audio(&mut model);
+                        let devices = usb::Devices::detect()?;
+                        if devices.connected() {
+                            hardware.scan(&mut model, devices);
+                        } else {
+                            hardware.retry = after(Duration::ZERO);
+                        }
                     }
                     model.apply(cmd)
                 });
@@ -296,11 +342,16 @@ pub fn serve(demo: bool) -> Result<()> {
                     }
                     model.graph.apply(update);
                 }
+                if model.driver.is_none() {
+                    hardware.audio_retry = after(Duration::from_secs(3));
+                }
             }
             Wake::Hardware(event) => {
                 if matches!(event, Event::Offline(_)) {
                     hardware.mix = None;
-                    hardware.retry = Instant::now() + Duration::from_secs(3);
+                    hardware.retry_usb();
+                } else if matches!(event, Event::Online(_)) && model.mic_error.is_empty() {
+                    hardware.failures = 0;
                 }
                 if let Err(err) = model.physical(event) {
                     alert = Some(err.to_string());

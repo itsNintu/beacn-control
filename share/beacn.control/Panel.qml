@@ -9,11 +9,17 @@ Panel {
     id: root
     moduleName: "beacn.control"
     ipcTarget: "beacn.control"
-    implicitWidth: button.implicitWidth
-    implicitHeight: button.implicitHeight
+    readonly property bool available: moduleName === "preview" || usb.connected
+    visible: available
+    readonly property var sessionContent: panel.loadedContent
+    implicitWidth: available ? button.implicitWidth : 0
+    implicitHeight: available ? button.implicitHeight : 0
+    UsbPresence { id: usb; active: root.moduleName !== "preview" }
+    onAvailableChanged: if (!available && opened) close()
     onOpenedChanged: {
+        if (opened && !available) { close(); return }
         if (opened) panel.ensureContent()?.openSession()
-        else panel.loadedContent?.closeSession()
+        else root.sessionContent?.closeSession()
     }
 
     BarIconButton {
@@ -47,14 +53,16 @@ Panel {
             function closeSession() { backend.end(); controls.resetPanel() }
             QtObject {
                 id: theme
-                readonly property color foreground: Shell.Color.popups.text
-                readonly property color background: Shell.Color.popups.background
+                readonly property var popupColors: Shell.Color.popups
+                readonly property var typeSizes: Style.font
+                readonly property color foreground: popupColors.text
+                readonly property color background: popupColors.background
                 readonly property color accent: Shell.Color.accent
                 readonly property int radius: Style.cornerRadius
                 readonly property real scale: Style.effectiveSpacingScale
                 readonly property var font: ({
-                    caption: Style.font.caption, small: Style.font.bodySmall, body: Style.font.body,
-                    title: Style.font.title, display: Style.font.display, large: Style.font.displayLarge
+                    caption: typeSizes.caption, small: typeSizes.bodySmall, body: typeSizes.body,
+                    title: typeSizes.title, display: typeSizes.display, large: typeSizes.displayLarge
                 })
             }
             Shell.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }

@@ -1,10 +1,17 @@
 #include "backend.h"
 #include <QCoreApplication>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
 
 Backend::Backend(bool demo, QObject *parent) : QObject(parent), m_demo(demo) {
+    // An explicitly opened window can precede the first USB connection.
+    // Wait for systemd to bring up the socket instead of retrying on a timer.
+    connect(&m_runtime, &QFileSystemWatcher::directoryChanged, this, [this](const QString &path) {
+        if (m_failed && QFileInfo::exists(path + "/beacn-control.sock"))
+            begin();
+    });
     connect(&m_process, &QProcess::readyReadStandardOutput, this, [this] {
         QJsonDocument latest;
         while (m_process.canReadLine()) {
@@ -12,10 +19,21 @@ Backend::Backend(bool demo, QObject *parent) : QObject(parent), m_demo(demo) {
             if (line.size() > 1024 * 1024)
                 continue;
             const auto next = QJsonDocument::fromJson(line);
+            // Only a confirmed last-device removal should dismiss a window.
+            // A service or audio error stays visible so the user can retry.
+            if (!m_demo && next.object().value("event").toString() == "unplugged") {
+                emit unplugged();
+                return;
+            }
             if (next.isObject() && next.object().value("knobs").toArray().size() == 4)
                 latest = next;
         }
         if (latest.isObject()) {
+            if (m_failed || m_state.isEmpty()) {
+                const auto paths = m_runtime.directories();
+                if (!paths.isEmpty())
+                    m_runtime.removePaths(paths);
+            }
             m_failed = false;
             m_state = latest.object().toVariantMap();
             emit changed();
@@ -41,6 +59,9 @@ Backend::~Backend() {
 void Backend::failure() {
     m_state.clear();
     m_failed = true;
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (!m_demo && runtime.startsWith('/') && m_runtime.directories().isEmpty())
+        m_runtime.addPath(runtime);
     emit changed();
 }
 

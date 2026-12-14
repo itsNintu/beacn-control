@@ -1,7 +1,8 @@
 //! Only the vendor interfaces are claimed. The sound card stays with ALSA.
 use anyhow::{Context, Result, ensure};
-use rusb::{DeviceHandle, GlobalContext, TransferType};
-use std::time::Duration;
+use crossbeam_channel::{Receiver, Sender, bounded};
+use rusb::{DeviceHandle, GlobalContext, TransferType, UsbContext};
+use std::{thread, time::Duration};
 
 const VID: u16 = 0x33ae;
 const OUT: u8 = 0x03;
@@ -15,17 +16,76 @@ pub enum Model {
     Mix = 4,
 }
 
-impl Model {
-    pub fn location(self) -> Option<(u8, u8)> {
-        rusb::devices()
-            .ok()?
-            .iter()
-            .find(|d| {
-                d.device_descriptor()
-                    .is_ok_and(|desc| (desc.vendor_id(), desc.product_id()) == (VID, self as u16))
-            })
-            .map(|d| (d.bus_number(), d.address()))
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Devices {
+    pub mic: Option<(u8, u8)>,
+    pub mix: Option<(u8, u8)>,
+}
+
+impl Devices {
+    pub fn detect() -> Result<Self> {
+        let mut found = Self::default();
+        for device in rusb::devices()?.iter() {
+            if let Ok(desc) = device.device_descriptor() {
+                found.observe(
+                    desc.vendor_id(),
+                    desc.product_id(),
+                    (device.bus_number(), device.address()),
+                );
+            }
+        }
+        Ok(found)
     }
+
+    fn observe(&mut self, vendor: u16, product: u16, address: (u8, u8)) {
+        if vendor == VID {
+            if product == Model::Mic as u16 {
+                self.mic.get_or_insert(address);
+            } else if product == Model::Mix as u16 {
+                self.mix.get_or_insert(address);
+            }
+        }
+    }
+
+    pub fn connected(self) -> bool {
+        self.mic.is_some() || self.mix.is_some()
+    }
+}
+
+// A callback can run inside any libusb transfer. Queue a single notification
+// and do all discovery and blocking I/O on the service thread.
+struct Changed(Sender<()>);
+impl rusb::Hotplug<rusb::Context> for Changed {
+    fn device_arrived(&mut self, _: rusb::Device<rusb::Context>) {
+        let _ = self.0.try_send(());
+    }
+    fn device_left(&mut self, _: rusb::Device<rusb::Context>) {
+        let _ = self.0.try_send(());
+    }
+}
+
+pub fn watch() -> Result<Receiver<()>> {
+    // Keep event handling independent of the Mix's interrupt transfers.
+    let context = rusb::Context::new()?;
+    let (tx, rx) = bounded(1);
+    let register = |model: Model| {
+        rusb::HotplugBuilder::new()
+            .vendor_id(VID)
+            .product_id(model as u16)
+            .register(&context, Box::new(Changed(tx.clone())))
+    };
+    let mic = register(Model::Mic)?;
+    let mix = register(Model::Mix)?;
+    thread::Builder::new()
+        .name("usb-events".into())
+        .spawn(move || {
+            let _subscriptions = (mic, mix);
+            while let Ok(()) | Err(rusb::Error::Interrupted) = context.handle_events(None) {}
+        })?;
+    Ok(rx)
+}
+
+impl Model {
     fn interface(self) -> u8 {
         match self {
             Self::Mic => 3,
@@ -144,5 +204,29 @@ impl Link {
 impl Drop for Link {
     fn drop(&mut self) {
         let _ = self.handle.set_alternate_setting(self.model.interface(), 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn either_supported_device_keeps_the_service_alive() {
+        let mut found = Devices::default();
+        found.observe(0x1234, 1, (3, 1));
+        found.observe(VID, 2, (3, 2));
+        found.observe(VID, 0x14, (3, 3));
+        assert!(!found.connected());
+        found.observe(VID, 4, (3, 4));
+        assert!(found.connected());
+        assert_eq!(found.mix, Some((3, 4)));
+        assert_eq!(found.mic, None);
+        found.observe(VID, 1, (3, 8));
+        assert_eq!(found.mic, Some((3, 8)));
+        found.mix = None;
+        assert!(found.connected());
+        found.mic = None;
+        assert!(!found.connected());
     }
 }

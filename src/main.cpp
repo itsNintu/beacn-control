@@ -42,6 +42,7 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend(options.isSet("demo"));
+    QObject::connect(&backend, &Backend::unplugged, &app, &QCoreApplication::quit);
     const bool floating = !options.isSet("window");
 
     QQmlApplicationEngine engine;

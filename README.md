@@ -17,6 +17,8 @@
 
 Use either device on its own or one of each together. **Mix Create and Studio are currently unsupported.** [Request another model](https://github.com/itsNintu/beacn-control/issues/new?template=device-support.md).
 
+**Automatic USB detection** is available in the current source build. The controller starts with either device, including at login. It stops and closes its controls when you unplug the last supported device. On Omarchy the mixer icon follows the same rule. Connecting hardware leaves your current window focused. The 0.1.0 package predates this change.
+
 This is an independent, experimental project tested on Omarchy. USB communication, knob polling and display transfers have been tested with the devices above. Hands-on reports about encoder direction, button behavior and mic settings are welcome. The app leaves firmware and USB audio mode alone.
 
 ## Install
@@ -34,7 +36,7 @@ beacn-setup
 beacn
 ```
 
-Run `beacn-setup` as your desktop user. It starts the user service and adds a mixer icon beside the audio control when the Omarchy shell is running. Use `beacn-setup --no-bar` to skip the widget. The package includes a USB access rule for the two supported device IDs. If a device was already plugged in, reconnect it when convenient.
+Run `beacn-setup` as your desktop user after installing or upgrading. It enables automatic USB detection, restarts the controller if a device is connected and registers the mixer icon beside the Omarchy audio control. Use `beacn-setup --no-bar` to skip the widget. The package includes a USB access rule for the two supported device IDs. If a device was already plugged in and reports an access error, reconnect it when convenient.
 
 ### Build from source
 
@@ -112,6 +114,7 @@ Select **Audio & display → Mix display**. The choice is saved immediately. Eve
 ```sh
 beacn --window                       # Resizable desktop window
 beacn --demo                         # Simulated devices and audio
+beacnctl connected                   # Exit 0 for a supported device, 1 when absent (current source)
 beacnctl status                      # Current devices and levels as JSON
 beacnctl preview /tmp/mix.jpg dials  # Render a sample display without USB
 ```
@@ -127,13 +130,15 @@ printf '%s\n' '{"op":"level","knob":0,"value":32}' '{"op":"mute","knob":2}' clos
 <details>
 <summary>The service is offline or a device is missing</summary>
 
+An inactive service is normal with both devices unplugged. The user unit `beacn.path` waits for udev changes without a running controller. Once connected, libusb reports arrivals and removals. The physical Mix still needs regular input reads while attached. Check the watcher and controller with the following commands. Run `beacnctl status` with at least one device connected.
+
 ```sh
-systemctl --user status beacn.service
+systemctl --user status beacn.path beacn.service
 journalctl --user -u beacn.service -b
 beacnctl status
 ```
 
-Close any other controller that owns the device. After an upgrade, run `systemctl --user daemon-reload` and `systemctl --user restart beacn.service`. Use **Audio & display → Read device settings** to read the mic again.
+Close any other controller that owns the device. If the watcher is missing, rerun `beacn-setup` for the Arch package or `bin/install` for a source installation. Use **Audio & display → Read device settings** to read the mic again.
 
 </details>
 
@@ -156,9 +161,9 @@ Unplug and reconnect the affected device when you can interrupt its audio. The s
 
 Knob assignments, panel colors and display preferences live in `~/.config/beacn/mix.json` or the equivalent XDG config directory. The service shares state over a private Unix socket under `$XDG_RUNTIME_DIR` and makes no network requests.
 
-To update a source installation, pull the new code and rerun `bin/install`. For the Arch package, install the new package and rerun `beacn-setup`. Restart the user service after an upgrade.
+To update a source installation, pull the new code and rerun `bin/install`. For the Arch package, install the new package and rerun `beacn-setup`. Both installers activate the new controller in your current session.
 
-To stop using the app, run `systemctl --user disable --now beacn.service`. On Omarchy, disable the widget with `omarchy plugin disable beacn.control`. For a package installation, remove it with `sudo pacman -R beacn-control`. Your preferences stay in place.
+To stop automatic activation, run `systemctl --user disable --now beacn.path beacn.service`. For the 0.1.0 package, omit `beacn.path`. On Omarchy, disable the widget with `omarchy plugin disable beacn.control`. For a package installation, remove it with `sudo pacman -R beacn-control`. Your preferences stay in place.
 
 </details>
 

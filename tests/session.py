@@ -97,3 +97,24 @@ with tempfile.TemporaryDirectory(prefix="beacn-test-") as tmp:
         svc.wait(timeout=5)
     assert svc.returncode == 0
     assert not (root / "beacn-control.sock").exists()
+
+    # Start a window before the service. It should reconnect on socket
+    # creation and close on a confirmed last unplug.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+        qt = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+        window = subprocess.Popen([build / "beacn", "--window"], env=qt)
+        try:
+            time.sleep(0.5)
+            assert window.poll() is None
+            listener.bind(str(root / "beacn-control.sock"))
+            listener.listen()
+            listener.settimeout(5)
+            with listener.accept()[0] as client:
+                client.settimeout(3)
+                assert client.makefile("rb").readline() == b"watch\n"
+                client.sendall(b'{"event":"unplugged"}\n')
+            assert window.wait(timeout=4) == 0
+        finally:
+            if window.poll() is None:
+                window.kill()
+                window.wait()

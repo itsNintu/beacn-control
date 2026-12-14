@@ -1,4 +1,5 @@
 #pragma once
+#include <QFileSystemWatcher>
 #include <QObject>
 #include <QProcess>
 #include <QVariantMap>
@@ -17,9 +18,11 @@ public:
     Q_INVOKABLE void send(const QVariantMap &request);
 signals:
     void changed();
+    void unplugged();
 private:
     void failure();
     QProcess m_process;
+    QFileSystemWatcher m_runtime;
     QVariantMap m_state;
     bool m_demo;
     bool m_failed = false;

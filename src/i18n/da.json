@@ -25,6 +25,7 @@
   "Browser": "Browser",
   "Close": "Luk",
   "Compressor": "Kompressor",
+  "Connect a BEACN Mic or Mix to start automatically.": "Tilslut en BEACN Mic eller Mix for at starte automatisk.",
   "Connect a BEACN Mic over USB to adjust its sound.": "Tilslut en BEACN Mic via USB for at justere lyden.",
   "Connecting…": "Forbinder…",
   "Current pattern %1 is stored on the mic. Choosing a pattern replaces it.": "Mønster %1 er gemt på mikrofonen. Et nyt mønster erstatter det.",

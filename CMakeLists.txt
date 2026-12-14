@@ -60,7 +60,7 @@ foreach(host beacn beacn_tests)
 endforeach()
 install(PROGRAMS ${CMAKE_BINARY_DIR}/beacnctl DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/Pixelarticons.LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/beacn)
-install(FILES share/beacn.service DESTINATION ${CMAKE_INSTALL_DATADIR}/beacn)
+install(FILES share/beacn.service share/beacn.path DESTINATION ${CMAKE_INSTALL_DATADIR}/beacn)
 
 add_custom_target(beacn_panel ALL
   COMMAND ${CMAKE_SOURCE_DIR}/bin/stage-panel ${CMAKE_BINARY_DIR}/beacn.control
@@ -70,3 +70,12 @@ install(DIRECTORY ${CMAKE_BINARY_DIR}/beacn.control DESTINATION ${CMAKE_INSTALL_
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME client_session COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/session.py ${CMAKE_BINARY_DIR})
 set_tests_properties(client_session PROPERTIES TIMEOUT 30)
+
+# Quickshell is optional on other desktops. Test its real directory watcher
+# when installed, using synthetic seat entries in a private runtime.
+find_program(QUICKSHELL_PROGRAM quickshell)
+if(QUICKSHELL_PROGRAM)
+  add_test(NAME usb_presence COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/usb-presence.sh
+    ${CMAKE_CURRENT_SOURCE_DIR}/share/beacn.control/UsbPresence.qml "${QUICKSHELL_PROGRAM}")
+  set_tests_properties(usb_presence PROPERTIES TIMEOUT 20)
+endif()

@@ -1,0 +1,11 @@
+[Unit]
+Description=Wake BEACN Control on USB hotplug
+PartOf=graphical-session.target
+
+[Path]
+# Both USB devices are seat-tagged. The service checks their exact IDs.
+PathChanged=/run/udev/tags/seat
+Unit=beacn.service
+
+[Install]
+WantedBy=graphical-session.target

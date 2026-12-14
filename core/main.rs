@@ -63,6 +63,11 @@ fn main() -> Result<()> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     match args.as_slice() {
+        ["connected"] => {
+            if !usb::Devices::detect()?.connected() {
+                std::process::exit(1);
+            }
+        }
         ["serve"] => service::serve(false)?,
         ["serve", "--demo"] => service::serve(true)?,
         ["demo"] => service::demo()?,
@@ -81,7 +86,7 @@ fn main() -> Result<()> {
         }
         ["--version"] => println!("beacnctl {}", env!("CARGO_PKG_VERSION")),
         [] | ["--help"] => println!(
-            "beacnctl serve [--demo] | status | send JSON | watch | demo | preview FILE.jpg [faders|dials|bigType|focus|hybrid]"
+            "beacnctl connected | serve [--demo] | status | send JSON | watch | demo | preview FILE.jpg [faders|dials|bigType|focus|hybrid]"
         ),
         _ => bail!("Unknown command. See beacnctl --help"),
     }

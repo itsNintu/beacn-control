@@ -25,6 +25,7 @@
   "Browser": "المتصفح",
   "Close": "إغلاق",
   "Compressor": "ضاغط الصوت",
+  "Connect a BEACN Mic or Mix to start automatically.": "وصّل جهاز BEACN Mic أو Mix لبدء التشغيل تلقائيًا.",
   "Connect a BEACN Mic over USB to adjust its sound.": "وصّل ميكروفون BEACN عبر USB لضبط صوته.",
   "Connecting…": "جارٍ الاتصال…",
   "Current pattern %1 is stored on the mic. Choosing a pattern replaces it.": "النمط %1 محفوظ على الميكروفون. سيحل النمط الذي تختاره محله.",

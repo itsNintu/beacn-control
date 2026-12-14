@@ -35,9 +35,10 @@ package() {
     install -Dm644 share/70-beacn.rules "$usr/lib/udev/rules.d/70-beacn.rules"
     install -Dm644 build/Rust-LICENSES "$usr/share/licenses/beacn/Rust-LICENSES"
     install -Dm644 -t "$usr/share/doc/$pkgname" README.md AGENTS.md LICENSE
+    cp -R .agents "$usr/share/doc/$pkgname/"
     install -Dm644 -t "$usr/share/doc/$pkgname/docs" docs/*.jpg docs/*.png docs/mix-preview.html
     install -Dm644 -t "$usr/share/doc/$pkgname/share" share/Pixelarticons.LICENSE
-    install -Dm644 share/beacn.service "$usr/lib/systemd/user/beacn.service"
+    install -Dm644 -t "$usr/lib/systemd/user" share/beacn.service share/beacn.path
     sed -i 's|%h/.local/bin/beacnctl|/usr/bin/beacnctl|' "$usr/lib/systemd/user/beacn.service"
-    rm "$usr/share/beacn/beacn.service"
+    rm "$usr/share/beacn/beacn.service" "$usr/share/beacn/beacn.path"
 }

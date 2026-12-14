@@ -6,6 +6,7 @@ id=beacn.control
 target=$prefix/share/beacn/$id
 link=$HOME/.config/omarchy/plugins/$id
 unit=$HOME/.config/systemd/user/beacn.service
+watch=$HOME/.config/systemd/user/beacn.path
 bar=auto
 case "${1:-}" in
   --no-bar) bar=no ;;
@@ -21,6 +22,10 @@ if [[ -e $unit ]] && ! grep -Fxq 'ExecStart=%h/.local/bin/beacnctl serve' "$unit
   echo "A different service owns $unit." >&2
   exit 1
 fi
+if [[ ( -e $watch || -L $watch ) ]] && ! grep -Fxq 'Unit=beacn.service' "$watch"; then
+  echo "A different path unit owns $watch." >&2
+  exit 1
+fi
 
 bin/build
 if [[ $bar != no ]]; then omarchy plugin validate "$PWD/build/$id"; fi
@@ -30,8 +35,10 @@ if cmp -s build/beacnctl "$prefix/bin/beacnctl" && cmp -s share/beacn.service "$
 fi
 cmake --install build --prefix "$prefix"
 install -Dm644 "$prefix/share/beacn/beacn.service" "$unit"
+install -Dm644 "$prefix/share/beacn/beacn.path" "$watch"
 systemctl --user daemon-reload
-systemctl --user enable beacn.service
+systemctl --user enable beacn.path beacn.service
+systemctl --user start beacn.path
 if [[ $update == true ]]; then
   systemctl --user restart beacn.service
 else

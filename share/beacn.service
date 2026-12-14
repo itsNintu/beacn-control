@@ -2,8 +2,11 @@
 Description=BEACN Mic and Mix controller
 After=pipewire-pulse.service
 PartOf=graphical-session.target
+# Attaching a dock can create many seat entries in one burst.
+StartLimitBurst=60
 
 [Service]
+ExecCondition=%h/.local/bin/beacnctl connected
 ExecStart=%h/.local/bin/beacnctl serve
 Restart=on-failure
 RestartSec=3s

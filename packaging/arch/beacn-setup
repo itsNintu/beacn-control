@@ -12,8 +12,8 @@ if (( EUID == 0 )); then
     exit 1
 fi
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-if [[ -e $config/systemd/user/beacn.service ]]; then
-    echo "A user service already exists at $config/systemd/user/beacn.service. Use the source installer to update that installation." >&2
+if [[ -e $config/systemd/user/beacn.service || -e $config/systemd/user/beacn.path ]]; then
+    echo "A user BEACN unit already exists in $config/systemd/user. Use the source installer to update that installation." >&2
     exit 1
 fi
 id=beacn.control
@@ -30,7 +30,11 @@ if "$bar"; then
     omarchy plugin validate "$target"
 fi
 systemctl --user daemon-reload
-systemctl --user enable --now beacn.service
+systemctl --user enable beacn.path beacn.service
+systemctl --user start beacn.path
+# Upgrades can leave an older, always-on controller running until logout.
+# Apply the new executable and its device condition to this session too.
+systemctl --user restart beacn.service
 if "$bar"; then
     mkdir -p "$(dirname "$link")"
     if [[ ! -L $link ]]; then ln -s "$target" "$link"; fi

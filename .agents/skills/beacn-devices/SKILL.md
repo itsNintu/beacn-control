@@ -16,6 +16,8 @@ Start at `core/model.rs`. The tagged `Command` enum accepts camelCase JSON and r
 
 ## Test without touching the live service
 
+For USB lifecycle changes, test cold plug, both unplug orders and rapid replug. `share/beacn.path` watches the udev seat directory. The service condition checks exact USB IDs before starting. While attached, `usb::watch` queues libusb events and the service coalesces them. Keep USB discovery event-driven and error retries bounded. The connected Mix’s input reports and display keepalive are separate from discovery. Last removal sends an `unplugged` event to watching clients and closes the socket.
+
 Run from the repo root. The demo prints an initial snapshot, then one reply per request. The last request below should return an error and leave gain at 13.
 
 ```sh
