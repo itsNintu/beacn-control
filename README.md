@@ -2,11 +2,11 @@
 
 **Use your BEACN Mic and Mix on Linux.** Put Discord on one knob, your browser on another, and keep the other two for your mic and speakers. Tune your voice, change the screen on the Mix, and switch outputs from a native Qt panel or the Omarchy bar.
 
-[Download v0.1.0](https://github.com/itsNintu/beacn-control/releases/latest) · [Install](#install) · [Screenshots](#screenshots) · [Mix layouts](#mix-display) · [Shortcuts](#shortcuts) · [MIT license](LICENSE)
+[Download v0.2.0](https://github.com/itsNintu/beacn-control/releases/latest) · [Install](#install) · [Screenshots](#screenshots) · [Mix layouts](#mix-display) · [Shortcuts](#shortcuts) · [MIT license](LICENSE)
 
 ![BEACN Control showing four assigned channels and mic controls alongside the matching monochrome faders on an illustrated Mix](docs/beacn-control.png)
 
-**[Try the interactive Mix preview](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/mix-preview.html)** · Download the HTML file and open it locally. Drag a fader, click a channel to mute it, or choose **Hybrid** and turn a simulated knob. The preview runs offline without hardware.
+**[Try the interactive Mix preview](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/mix-preview.html)** · Download the HTML file and open it locally. Drag a fader, click a channel to mute it, or choose **Hybrid** and turn a simulated knob. The preview runs offline without hardware.
 
 ## Supported hardware
 
@@ -17,7 +17,7 @@
 
 Use either device on its own or one of each together. **Mix Create and Studio are currently unsupported.** [Request another model](https://github.com/itsNintu/beacn-control/issues/new?template=device-support.md).
 
-**Automatic USB detection** is available in the current source build. The controller starts with either device, including at login. It stops and closes its controls when you unplug the last supported device. On Omarchy the mixer icon follows the same rule. Connecting hardware leaves your current window focused. The 0.1.0 package predates this change.
+**Automatic USB detection** starts the controller when either device connects, including at login. It stops and closes its controls when you unplug the last supported device. On Omarchy the mixer icon follows the same rule. The system watches device events without periodic USB scans or opening a window over your work.
 
 This is an independent, experimental project tested on Omarchy. USB communication, knob polling and display transfers have been tested with the devices above. Hands-on reports about encoder direction, button behavior and mic settings are welcome. The app leaves firmware and USB audio mode alone.
 
@@ -27,11 +27,11 @@ Start with a Linux desktop running a systemd user session and PipeWire with `pip
 
 ### Arch Linux and Omarchy
 
-Download the [x86-64 package](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/beacn-control-0.1.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/itsNintu/beacn-control/releases/download/v0.1.0/SHA256SUMS) into the same directory. Open a terminal there and run
+Download the [x86-64 package](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/beacn-control-0.2.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/itsNintu/beacn-control/releases/download/v0.2.0/SHA256SUMS) into the same directory. Open a terminal there and run
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-sudo pacman -U ./beacn-control-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./beacn-control-0.2.0-1-x86_64.pkg.tar.zst
 beacn-setup
 beacn
 ```
@@ -163,7 +163,7 @@ Knob assignments, panel colors and display preferences live in `~/.config/beacn/
 
 To update a source installation, pull the new code and rerun `bin/install`. For the Arch package, install the new package and rerun `beacn-setup`. Both installers activate the new controller in your current session.
 
-To stop automatic activation, run `systemctl --user disable --now beacn.path beacn.service`. For the 0.1.0 package, omit `beacn.path`. On Omarchy, disable the widget with `omarchy plugin disable beacn.control`. For a package installation, remove it with `sudo pacman -R beacn-control`. Your preferences stay in place.
+To stop automatic activation, run `systemctl --user disable --now beacn.path beacn.service`. On Omarchy, disable the widget with `omarchy plugin disable beacn.control`. For a package installation, remove it with `sudo pacman -R beacn-control`. Your preferences stay in place.
 
 </details>
 
