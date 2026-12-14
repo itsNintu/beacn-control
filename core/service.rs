@@ -184,6 +184,13 @@ impl Hardware {
     }
 }
 
+enum Wake {
+    Scan,
+    Client(Incoming),
+    Audio(Update),
+    Hardware(Event),
+}
+
 pub fn serve(demo: bool) -> Result<()> {
     let mut model = Model::new(demo)?;
     let (requests, _lock) = listen()?;
@@ -210,53 +217,94 @@ pub fn serve(demo: bool) -> Result<()> {
     let mut last_update = String::new();
     while !stopping.load(Ordering::Relaxed) {
         let mut alert = None;
-        select! {
-            recv(heartbeat)->_=>{
-                let state=(model.mic.is_some(),model.mix_error.clone(),model.mic_error.clone(),model.graph.error.clone());
-                hardware.scan(&mut model,false);
-                if state==(model.mic.is_some(),model.mix_error.clone(),model.mic_error.clone(),model.graph.error.clone()){continue}
-            }
-            recv(requests)->message=>{match message?{
-                Incoming::New(id,stream)=>{clients.insert(id,Client{stream,watch:false});continue;}
-                Incoming::Gone(id)=>{clients.remove(&id);continue;}
-                Incoming::Line(id,line)=>{
-                    let Some(client)=clients.get_mut(&id) else{continue};
-                    if line=="watch"{
-                        client.watch=true;
-                        if !client.send(&model.snapshot().to_string()){clients.remove(&id);}
-                        continue;
-                    }
-                    let result=parse(&line).and_then(|cmd|{
-                        if matches!(cmd,Command::Refresh){hardware.scan(&mut model,true);}
-                        model.apply(cmd)
-                    });
-                    if !client.watch || result.is_err(){
-                        let ok=client.send(&reply(result,&model).to_string());
-                        if !ok{clients.remove(&id);}
-                    }else{
-                        // Acknowledge no-op edits as well, to release UI pending state.
-                        last_update.clear();
-                    }
+        let wake = select! {
+            recv(heartbeat) -> _ => Wake::Scan,
+            recv(requests) -> msg => Wake::Client(msg?),
+            recv(changes) -> msg => Wake::Audio(msg?),
+            recv(knobs) -> msg => Wake::Hardware(msg?),
+        };
+        match wake {
+            Wake::Scan => {
+                let location = model.mic.as_ref().and_then(Mic::location);
+                let errors = (
+                    model.mix_error.clone(),
+                    model.mic_error.clone(),
+                    model.graph.error.clone(),
+                );
+                hardware.scan(&mut model, false);
+                if location == model.mic.as_ref().and_then(Mic::location)
+                    && errors.0 == model.mix_error
+                    && errors.1 == model.mic_error
+                    && errors.2 == model.graph.error
+                {
+                    continue;
                 }
             }
+            Wake::Client(Incoming::New(id, stream)) => {
+                clients.insert(
+                    id,
+                    Client {
+                        stream,
+                        watch: false,
+                    },
+                );
+                continue;
             }
-            recv(changes)->event=>{
-                for update in std::iter::once(event?).chain(changes.try_iter()){
+            Wake::Client(Incoming::Gone(id)) => {
+                clients.remove(&id);
+                continue;
+            }
+            Wake::Client(Incoming::Line(id, line)) => {
+                let Some(client) = clients.get_mut(&id) else {
+                    continue;
+                };
+                if line == "watch" {
+                    client.watch = true;
+                    if !client.send(&model.snapshot().to_string()) {
+                        clients.remove(&id);
+                    }
+                    continue;
+                }
+                let result = parse(&line).and_then(|cmd| {
+                    if matches!(cmd, Command::Refresh) {
+                        hardware.scan(&mut model, true);
+                    }
+                    model.apply(cmd)
+                });
+                if !client.watch || result.is_err() {
+                    let ok = client.send(&reply(result, &model).to_string());
+                    if !ok {
+                        clients.remove(&id);
+                    }
+                } else {
+                    last_update.clear();
+                }
+            }
+            Wake::Audio(first) => {
+                for update in std::iter::once(first).chain(changes.try_iter()) {
                     match update {
-                        Update::Offline(_)=>model.driver=None,
-                        Update::Rejected=>{alert=Some("Audio server rejected the change".into());model.driver=None;}
-                        _=>{}
+                        Update::Offline(_) => model.driver = None,
+                        Update::Rejected => {
+                            alert = Some("Audio server rejected the change".to_string());
+                            model.driver = None;
+                            model
+                                .graph
+                                .apply(Update::Offline("Reconnecting to audio server".into()));
+                            continue;
+                        }
+                        _ => {}
                     }
                     model.graph.apply(update);
                 }
             }
-            recv(knobs)->event=>{
-                let e=event?;
-                if matches!(e,Event::Offline(_)){
-                    hardware.mix=None;
-                    hardware.retry=Instant::now()+Duration::from_secs(3);
+            Wake::Hardware(event) => {
+                if matches!(event, Event::Offline(_)) {
+                    hardware.mix = None;
+                    hardware.retry = Instant::now() + Duration::from_secs(3);
                 }
-                if let Err(err)=model.physical(e){alert=Some(err.to_string());}
+                if let Err(err) = model.physical(event) {
+                    alert = Some(err.to_string());
+                }
             }
         }
         if let Some(mix) = &hardware.mix {

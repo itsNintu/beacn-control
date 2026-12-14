@@ -64,10 +64,13 @@ impl Param {
         let [a, b, c] = self.address;
         self.response(&link.request(&[a, b, c, 0xa3])?)
     }
-    fn write(&self, link: &mut Link, value: f32) -> Result<f32> {
+    fn packet(&self, value: f32) -> Result<[u8; 8]> {
         let [a, b, c] = self.address;
         let [w, x, y, z] = self.encode(value)?;
-        link.send(&[a, b, c, 0xa4, w, x, y, z])?;
+        Ok([a, b, c, 0xa4, w, x, y, z])
+    }
+    fn write(&self, link: &mut Link, value: f32) -> Result<f32> {
+        link.send(&self.packet(value)?)?;
         let actual = self.read(link)?;
         ensure!(
             actual == value,
@@ -294,9 +297,7 @@ mod tests {
             let mut used = std::collections::BTreeSet::new();
             for (name, p) in fields(version) {
                 assert!(used.insert(p.address), "{name} duplicates a key");
-                let mut packet = Vec::from(p.address);
-                packet.push(0xa4);
-                packet.extend(p.encode(p.demo).unwrap());
+                let mut packet = p.packet(p.demo).unwrap();
                 assert_eq!(p.response(&packet).unwrap(), p.demo);
                 assert!(p.encode(p.hi + 2.).is_err());
                 assert!(p.encode(p.lo - 1.).is_err());
@@ -321,7 +322,18 @@ mod tests {
             -20.
         );
         assert_eq!(p["color"].encode(0xff0055 as f32).unwrap(), [85, 0, 255, 0]);
-        assert_eq!(p["eq.1.8.q"].address, [2, 132, 1]);
+        assert_eq!(
+            p["eq.1.8.q"].packet(1.).unwrap(),
+            [2, 132, 1, 0xa4, 0, 0, 128, 63]
+        );
+        assert_eq!(
+            p["gain"].packet(12.).unwrap(),
+            [10, 0, 0, 0xa4, 12, 0, 0, 0]
+        );
+        assert_eq!(
+            p["headphones"].packet(-20.).unwrap(),
+            [0, 4, 0, 0xa4, 0, 0, 160, 193]
+        );
         assert!(p["light"].encode(3.).is_err());
         assert!(p["noise"].encode(0.5).is_err());
     }

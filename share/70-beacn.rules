@@ -1,0 +1,2 @@
+# Optional for desktops where the active user lacks USB access.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="33ae", ATTR{idProduct}=="0001|0004", TAG+="uaccess"

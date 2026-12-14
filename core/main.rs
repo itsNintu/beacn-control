@@ -47,7 +47,9 @@ fn query(request: &str) -> Result<()> {
     let _ = service::parse(request)?;
     let mut stream = connect()?;
     stream.set_read_timeout(Some(Duration::from_secs(6)))?;
-    writeln!(stream, "{}", request.trim())?;
+    // A pretty-printed JSON argument is still one line on the wire.
+    let value: serde_json::Value = serde_json::from_str(request)?;
+    writeln!(stream, "{value}")?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;
     let response: serde_json::Value = serde_json::from_str(&line)?;

@@ -193,6 +193,18 @@ impl Graph {
 fn to_volume(percent: u8) -> Volume {
     Volume((Volume::NORMAL.0 * percent.min(100) as u32 + 50) / 100)
 }
+fn hardware_label(label: &str) -> String {
+    // Put the connector early so similar HDMI names remain distinguishable.
+    let short = label
+        .rsplit_once(" HD Audio ")
+        .map_or(label, |(_, tail)| tail);
+    short
+        .split_whitespace()
+        .filter(|s| !(s.len() >= 8 && s.bytes().all(|x| x.is_ascii_hexdigit())))
+        .map(|s| s.trim_end_matches('_'))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
 fn device_key(raw: &str) -> String {
     // A stable identifier keeps serial numbers out of profiles and UI snapshots.
     let hash = raw.as_bytes().iter().fold(0xcbf29ce484222325_u64, |h, b| {
@@ -228,7 +240,11 @@ impl Node {
             index,
             raw: raw.into(),
             key,
-            label: name.into(),
+            label: if kind == Kind::App {
+                name.into()
+            } else {
+                hardware_label(name)
+            },
             level,
             muted,
         }

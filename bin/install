@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+prefix=$HOME/.local
+id=beacn.control
+target=$prefix/share/beacn/$id
+link=$HOME/.config/omarchy/plugins/$id
+unit=$HOME/.config/systemd/user/beacn.service
+bar=auto
+case "${1:-}" in
+  --no-bar) bar=no ;;
+  "") ;;
+  *) echo 'Usage: bin/install [--no-bar]' >&2; exit 2 ;;
+esac
+if ! command -v omarchy-shell >/dev/null || ! omarchy-shell shell ping >/dev/null 2>&1; then bar=no; fi
+if [[ $bar != no && ( -L $link || -e $link ) && $(readlink "$link" || true) != "$target" ]]; then
+  echo "A different widget owns $link. Use --no-bar to leave it alone." >&2
+  exit 1
+fi
+if [[ -e $unit ]] && ! grep -Fxq 'ExecStart=%h/.local/bin/beacnctl serve' "$unit"; then
+  echo "A different service owns $unit." >&2
+  exit 1
+fi
+
+bin/build
+if [[ $bar != no ]]; then omarchy plugin validate "$PWD/build/$id"; fi
+update=true
+if cmp -s build/beacnctl "$prefix/bin/beacnctl" && cmp -s share/beacn.service "$unit"; then
+  update=false
+fi
+cmake --install build --prefix "$prefix"
+install -Dm644 "$prefix/share/beacn/beacn.service" "$unit"
+systemctl --user daemon-reload
+systemctl --user enable beacn.service
+if [[ $update == true ]]; then
+  systemctl --user restart beacn.service
+else
+  systemctl --user start beacn.service
+fi
+if [[ $bar != no ]]; then
+  mkdir -p "$(dirname "$link")"
+  if [[ ! -L $link ]]; then ln -s "$target" "$link"; fi
+  omarchy-shell shell rescanPlugins >/dev/null
+  omarchy bar put "$id" --section right --before omarchy.audio
+fi
+echo 'BEACN Control installed. Launch beacn to adjust your devices.'

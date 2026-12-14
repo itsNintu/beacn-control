@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+destination=${1:?staging directory required}
+# Give every revision a new import URL so a shell that has cached a QML
+# component can load an update without a restart.
+revision=$(find src/ui src/i18n share/beacn.control -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+base="widget-$revision"
+mkdir -p "$destination/$base"
+cp -R src/ui src/i18n share/beacn.control/*.qml "$destination/$base/"
+cp share/Pixelarticons.LICENSE LICENSE "$destination/"
+sed "s|\"Panel.qml\"|\"$base/Panel.qml\"|" share/beacn.control/manifest.json > "$destination/manifest.json"

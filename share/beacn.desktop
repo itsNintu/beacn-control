@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=BEACN Control
+Comment=Control your BEACN Mix, microphone and Linux audio
+Comment[da]=Styr din BEACN Mix, mikrofon og Linux-lyd
+Comment[ar]=تحكم في أجهزة BEACN Mix والميكروفون وصوت لينكس
+Exec=beacn
+Icon=beacn
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=BEACN;Mix;Mic;Microphone;Volume;Audio;Equalizer;PipeWire;
+StartupWMClass=beacn
+Actions=Window;
+
+[Desktop Action Window]
+Name=Open resizable window
+Name[da]=Åbn skalerbart vindue
+Name[ar]=فتح نافذة قابلة لتغيير الحجم
+Exec=beacn --window

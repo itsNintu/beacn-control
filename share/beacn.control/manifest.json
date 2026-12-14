@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "beacn.control",
+  "name": "BEACN Control",
+  "version": "0.1.0",
+  "author": "itsNintu",
+  "license": "MIT",
+  "description": "Control BEACN Mix knobs, audio routing and Mic processing.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {"barWidget": "Panel.qml"},
+  "barWidget": {
+    "displayName": "BEACN Control",
+    "description": "Mix applications and adjust the BEACN microphone directly in the bar.",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
