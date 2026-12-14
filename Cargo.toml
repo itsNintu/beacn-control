@@ -1,0 +1,26 @@
+[package]
+name = "beacnctl"
+version = "0.1.0"
+edition = "2024"
+description = "USB control and native audio routing for BEACN Mic and Mix on Linux"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "beacnctl"
+path = "core/main.rs"
+
+[dependencies]
+ab_glyph = "0.2"
+anyhow = "1"
+crossbeam-channel = "0.5"
+jpeg-encoder = "0.6"
+libpulse-binding = "2"
+rusb = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+signal-hook = "0.3"
+
+[profile.release]
+lto = "thin"
+strip = true

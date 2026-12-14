@@ -1,0 +1,15 @@
+[Unit]
+Description=BEACN Mic and Mix controller
+After=pipewire-pulse.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/beacnctl serve
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=12s
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target
