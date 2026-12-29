@@ -10,12 +10,14 @@ mod usb;
 use anyhow::{Context, Result, bail};
 use std::{
     env, fs,
-    io::{self, BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     net::Shutdown,
     os::unix::net::UnixStream,
     thread,
     time::Duration,
 };
+
+const LINE: u64 = 1024 * 1024;
 
 fn connect() -> Result<UnixStream> {
     UnixStream::connect(service::socket()?)
@@ -37,11 +39,22 @@ fn watch() -> Result<()> {
     // Explicit line writes let Qt drain its pipe while the socket waits
     // for the next hardware event. A blocking splice can hold the pipe.
     let mut out = io::stdout().lock();
-    for line in BufReader::new(stream).lines() {
-        writeln!(out, "{}", service::ascii(&line?))?;
+    let mut reader = BufReader::new(stream);
+    while let Some(line) = answer(&mut reader)? {
+        writeln!(out, "{}", service::ascii(&line))?;
         out.flush()?;
     }
     Ok(())
+}
+// One line from the service, or None once it has gone. A state takes a few
+// kilobytes.
+fn answer(reader: &mut impl BufRead) -> Result<Option<String>> {
+    let mut line = String::new();
+    reader.take(LINE).read_line(&mut line)?;
+    if line.len() as u64 == LINE {
+        bail!("The BEACN service sent a line without an end");
+    }
+    Ok((!line.is_empty()).then(|| line.trim_end_matches('\n').to_owned()))
 }
 fn query(request: &str) -> Result<()> {
     let _ = service::parse(request)?;
@@ -50,8 +63,7 @@ fn query(request: &str) -> Result<()> {
     // A pretty-printed JSON argument is still one line on the wire.
     let value: serde_json::Value = serde_json::from_str(request)?;
     writeln!(stream, "{value}")?;
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line)?;
+    let line = answer(&mut BufReader::new(stream))?.context("The BEACN service did not answer")?;
     let response: serde_json::Value = serde_json::from_str(&line)?;
     println!("{response}");
     if let Some(error) = response.get("error") {
@@ -91,4 +103,19 @@ fn main() -> Result<()> {
         _ => bail!("Unknown command. See beacnctl --help"),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_whole_lines_and_no_endless_one() {
+        let mut service = &b"{}\n\nlast"[..];
+        let mut next = || answer(&mut service).unwrap();
+        assert_eq!(next().as_deref(), Some("{}"));
+        assert_eq!(next().as_deref(), Some(""));
+        assert_eq!(next().as_deref(), Some("last"));
+        assert_eq!(next(), None);
+        assert!(answer(&mut BufReader::new(io::repeat(b'x'))).is_err());
+    }
 }
