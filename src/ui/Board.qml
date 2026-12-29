@@ -65,8 +65,14 @@ FocusScope {
     }
     function resetPanel() { go("Overview"); notice = "" }
     function back() { if (page === "Overview") dismiss(); else go("Overview") }
+    // Say which it is to be. A press that comes twice or late must not turn a
+    // microphone back on.
     function mute(index) {
-        if (s.knobs?.[index]?.live) send({op:"mute",knob:index})
+        const knob = s.knobs?.[index]
+        if (knob?.live) send({op:"mute",knob:index,muted:!knob.muted})
+    }
+    function muteSource(key, source) {
+        if (source.live) send({op:"sourceMute",key:key,muted:!source.muted})
     }
     function reveal() {
         const item = Window.window?.activeFocusItem
@@ -91,18 +97,18 @@ FocusScope {
     Shortcut { sequence: "?"; enabled: board.shortkeys; onActivated: board.go(board.page === "Help" ? "Overview" : "Help") }
     Shortcut { sequence: "D"; enabled: board.shortkeys; onActivated: board.go("Device") }
     Shortcut { sequence: "R"; enabled: board.shortkeys; onActivated: board.send({op:"refresh"}) }
-    Shortcut { sequence: "M"; enabled: board.shortkeys && board.micSource.live === true; onActivated: board.send({op:"sourceMute",key:"beacn-mic"}) }
+    Shortcut { sequence: "M"; autoRepeat: false; enabled: board.shortkeys && board.micSource.live === true; onActivated: board.muteSource("beacn-mic", board.micSource) }
     Shortcut { sequence: "V"; enabled: board.shortkeys && !!board.s.mic; onActivated: board.go("Voice") }
     Shortcut { sequence: "E"; enabled: board.shortkeys && !!board.s.mic; onActivated: board.go("Equalizer") }
     Shortcut { sequence: "H"; enabled: board.shortkeys && !!board.s.mic; onActivated: board.go("Headphones") }
     Shortcut { sequence: "L"; enabled: board.shortkeys && !!board.s.mic; onActivated: board.go("Lighting") }
-    Shortcut { sequence: "1"; enabled: board.shortkeys; onActivated: board.mute(0) }
+    Shortcut { sequence: "1"; autoRepeat: false; enabled: board.shortkeys; onActivated: board.mute(0) }
     Shortcut { sequence: "Ctrl+1"; enabled: board.shortkeys; onActivated: board.go("Assign", 0) }
-    Shortcut { sequence: "2"; enabled: board.shortkeys; onActivated: board.mute(1) }
+    Shortcut { sequence: "2"; autoRepeat: false; enabled: board.shortkeys; onActivated: board.mute(1) }
     Shortcut { sequence: "Ctrl+2"; enabled: board.shortkeys; onActivated: board.go("Assign", 1) }
-    Shortcut { sequence: "3"; enabled: board.shortkeys; onActivated: board.mute(2) }
+    Shortcut { sequence: "3"; autoRepeat: false; enabled: board.shortkeys; onActivated: board.mute(2) }
     Shortcut { sequence: "Ctrl+3"; enabled: board.shortkeys; onActivated: board.go("Assign", 2) }
-    Shortcut { sequence: "4"; enabled: board.shortkeys; onActivated: board.mute(3) }
+    Shortcut { sequence: "4"; autoRepeat: false; enabled: board.shortkeys; onActivated: board.mute(3) }
     Shortcut { sequence: "Ctrl+4"; enabled: board.shortkeys; onActivated: board.go("Assign", 3) }
     Flickable {
         id: view

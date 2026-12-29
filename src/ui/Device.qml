@@ -74,7 +74,7 @@ Column {
         text: strings.t("Mute output")
         toggled: true
         on: !!board.output.muted
-        onClicked: board.send({op:"sourceMute",key:"output"})
+        onClicked: board.muteSource("output", board.output)
     }
     Rule {}
     Caption { text: strings.t("Default input") }
@@ -91,7 +91,7 @@ Column {
         text: strings.t("Mute input")
         toggled: true
         on: !!board.input.muted
-        onClicked: board.send({op:"sourceMute",key:"input"})
+        onClicked: board.muteSource("input", board.input)
     }
     Column {
         width: parent.width

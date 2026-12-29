@@ -398,6 +398,33 @@ private slots:
         QTRY_VERIFY(find("assign-0")->width() > 100);
         QTest::keyClick(window, Qt::Key_1);
         QTRY_VERIFY(channel(0).value("muted").toBool());
+        // Held down, the key repeats. That must not turn the sound back on.
+        for (const auto key : {Qt::Key_1, Qt::Key_M}) {
+            const bool mic = key == Qt::Key_M;
+            auto muted = [&] {
+                if (!mic)
+                    return channel(0).value("muted").toBool();
+                for (const auto &choice : backend.state().value("choices").toList()) {
+                    if (choice.toMap().value("key") == "beacn-mic")
+                        return choice.toMap().value("muted").toBool();
+                }
+                return false;
+            };
+            if (!mic) {
+                QTest::keyClick(window, key);
+                QTRY_VERIFY(!muted());
+            }
+            const QString text{QChar(int(key))};
+            qt_handleKeyEvent(window, QEvent::KeyPress, key, Qt::NoModifier, text);
+            QTRY_VERIFY(muted());
+            for (int i = 0; i < 5; ++i) {
+                qt_handleKeyEvent(window, QEvent::KeyPress, key, Qt::NoModifier, text, true);
+                QTest::qWait(40);
+                QVERIFY(muted());
+            }
+            qt_handleKeyEvent(window, QEvent::KeyRelease, key, Qt::NoModifier, text);
+        }
+        QTest::keyClick(window, Qt::Key_M);
         click("mute-0");
         QTRY_VERIFY(!channel(0).value("muted").toBool());
         click("knobSlider-2", .72);

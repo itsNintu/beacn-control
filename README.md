@@ -49,10 +49,10 @@ sudo pacman -S --needed git base-devel cmake rust libusb libpulse fontconfig ttf
   qt6-base qt6-declarative qt6-svg qt6-wayland python
 ```
 
-Build and run the tests, then try the native app with simulated hardware.
+Build the release and run its tests, then try the native app with simulated hardware. For the latest development source, leave out `--branch v0.2.2`.
 
 ```sh
-git clone https://github.com/itsNintu/beacn-control.git
+git clone --branch v0.2.2 https://github.com/itsNintu/beacn-control.git
 cd beacn-control
 bin/test
 build/beacn --demo
@@ -124,6 +124,8 @@ Preview layouts are `faders`, `dials`, `bigType`, `focus` and `hybrid`. To try t
 ```sh
 printf '%s\n' '{"op":"level","knob":0,"value":32}' '{"op":"mute","knob":2}' close | beacnctl demo
 ```
+
+`mute` turns a knob’s sound off or back on. Add `"muted":true` or `"muted":false` to say which.
 
 ## Troubleshooting
 

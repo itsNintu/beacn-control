@@ -14,9 +14,10 @@ use std::{collections::BTreeMap, time::Instant};
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Command {
     Level { knob: usize, value: u8 },
-    Mute { knob: usize },
+    // Turned over, or as `muted` says.
+    Mute { knob: usize, muted: Option<bool> },
     SourceLevel { key: String, value: u8 },
-    SourceMute { key: String },
+    SourceMute { key: String, muted: Option<bool> },
     Mic { id: String, value: f32 },
     Bind { knob: usize, targets: Vec<String> },
     Rename { knob: usize, name: String },
@@ -268,6 +269,10 @@ impl Model {
                 .and_then(|m| m.values.get("monitor"))
                 .copied()
                 .context("Mic monitor offline")?;
+            // As asked already. The level to go back to stays what it was.
+            if muted == (old <= -100.) {
+                return Ok(());
+            }
             let new = if muted {
                 -100.
             } else {
@@ -331,15 +336,15 @@ impl Model {
                 self.last_knob = Some((knob, Instant::now()));
                 return Ok(());
             }
-            Mute { knob } => {
+            Mute { knob, muted } => {
                 let targets = &next.knobs.get(knob).context("Invalid knob")?.targets;
-                self.mute(targets, !self.frame()[knob].muted)?;
+                self.mute(targets, muted.unwrap_or(!self.frame()[knob].muted))?;
                 self.last_knob = Some((knob, Instant::now()));
                 return Ok(());
             }
             SourceLevel { key, value } => return self.level(&[key], value),
-            SourceMute { key } => {
-                let mute = !self.choice(&key).muted;
+            SourceMute { key, muted } => {
+                let mute = muted.unwrap_or(!self.choice(&key).muted);
                 return self.mute(&[key], mute);
             }
             Mic { id, value } => return self.edit(&id, value),
@@ -391,7 +396,7 @@ impl Model {
     }
     pub fn physical(&mut self, event: Event) -> Result<()> {
         match event {
-            Event::Click(knob) => self.apply(Command::Mute { knob }),
+            Event::Click(knob) => self.apply(Command::Mute { knob, muted: None }),
             Event::Turn(knob, delta) => {
                 let old = self.frame()[knob].level;
                 let value =
@@ -443,7 +448,18 @@ mod tests {
         m.physical(Event::Click(3)).unwrap();
         assert!(m.choice("app:spotify").muted);
         assert!(m.choice("app:discord").muted);
-        assert!(m.apply(Command::Mute { knob: 4 }).is_err());
+        let mute = |knob, muted| Command::Mute { knob, muted };
+        assert!(m.apply(mute(4, None)).is_err());
+        assert!(m.apply(mute(4, Some(true))).is_err());
+        // Asked for by name, a mute stays one however often it is repeated.
+        for muted in [true, true, false, false, true] {
+            m.apply(mute(1, Some(muted))).unwrap();
+            assert_eq!(m.frame()[1].muted, muted);
+            let key = "beacn-mic".to_owned();
+            let muted = Some(muted);
+            m.apply(Command::SourceMute { key, muted }).unwrap();
+            assert_eq!(Some(m.choice("beacn-mic").muted), muted);
+        }
     }
     #[test]
     fn switching_is_opt_in_and_reversible() {
@@ -473,6 +489,15 @@ mod tests {
         m.physical(Event::Click(0)).unwrap();
         assert!(m.frame()[0].muted);
         m.physical(Event::Click(0)).unwrap();
+        assert_eq!(m.frame()[0].level, old);
+        for muted in [true, true, false, false] {
+            m.apply(Command::Mute {
+                knob: 0,
+                muted: Some(muted),
+            })
+            .unwrap();
+            assert_eq!(m.frame()[0].muted, muted);
+        }
         assert_eq!(m.frame()[0].level, old);
     }
 }

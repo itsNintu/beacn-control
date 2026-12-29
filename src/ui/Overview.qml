@@ -73,7 +73,7 @@ Column {
             iconName: overview.source.muted ? "mic-off" : "mic"
             ink: overview.source.muted ? board.dim : theme.foreground
             enabled: !!overview.source.live
-            onClicked: board.send({op:"sourceMute",key:"beacn-mic"})
+            onClicked: board.muteSource("beacn-mic", overview.source)
         }
         Column {
             anchors.left: micLogo.right

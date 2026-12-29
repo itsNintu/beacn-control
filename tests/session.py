@@ -83,6 +83,12 @@ def check(root):
             assert "error" in send("rename", knob=0, name="x" * 25, ok=False)
             assert command("status")["values"]["gain"] == 13
             command("send", '{"op":"bad"}', ok=False)
+    # Two views that both ask for silence get it, not a toggle each.
+    for muted in [True, True, False, False]:
+        assert send("mute", knob=2, muted=muted)["knobs"][2]["muted"] == muted
+        choices = send("sourceMute", key="beacn-mic", muted=muted)["choices"]
+        assert [c["muted"] for c in choices if c["key"] == "beacn-mic"] == [muted]
+    send("mute", knob=2, muted="yes", ok=False)
     assert not (root / "beacn/mix.json").exists()
 
 
