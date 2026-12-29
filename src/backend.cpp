@@ -28,6 +28,9 @@ Backend::Backend(bool demo, QObject *parent) : QObject(parent), m_demo(demo) {
             if (next.isObject() && next.object().value("knobs").toArray().size() == 4)
                 latest = next;
         }
+        // Only a broken program writes this much without ending a line.
+        if (m_process.bytesAvailable() > 2 * 1024 * 1024)
+            m_process.kill();
         if (latest.isObject()) {
             if (m_failed || m_state.isEmpty()) {
                 const auto paths = m_runtime.directories();

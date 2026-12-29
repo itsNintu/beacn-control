@@ -78,4 +78,7 @@ if(QUICKSHELL_PROGRAM)
   add_test(NAME usb_presence COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/usb-presence.sh
     ${CMAKE_CURRENT_SOURCE_DIR}/share/beacn.control/UsbPresence.qml "${QUICKSHELL_PROGRAM}")
   set_tests_properties(usb_presence PROPERTIES TIMEOUT 20)
+  add_test(NAME bar_session COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/bar-session.sh
+    ${CMAKE_CURRENT_SOURCE_DIR}/share/beacn.control ${CMAKE_BINARY_DIR}/beacnctl "${QUICKSHELL_PROGRAM}")
+  set_tests_properties(bar_session PROPERTIES TIMEOUT 40)
 endif()

@@ -38,7 +38,7 @@ fn watch() -> Result<()> {
     // for the next hardware event. A blocking splice can hold the pipe.
     let mut out = io::stdout().lock();
     for line in BufReader::new(stream).lines() {
-        writeln!(out, "{}", line?)?;
+        writeln!(out, "{}", service::ascii(&line?))?;
         out.flush()?;
     }
     Ok(())

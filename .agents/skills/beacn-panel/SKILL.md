@@ -13,6 +13,7 @@ Start at `src/ui/Board.qml`. Both `src/Main.qml` and `share/beacn.control/Panel.
 - Use `Track.qml` for interactive values. Preserve local drag feedback, throttled continuous changes where enabled and the final release value while snapshots catch up. Check bounds, step size, keyboard nudges and a quick second drag.
 - Route edits through the board and the typed operations in `core/model.rs`. Distinguish a missing Mic field from a valid zero. Check what happens when a device disconnects while its editor is open. Keep shortcuts out of active text entry.
 - `src/backend.cpp` launches the adjacent `beacnctl` binary. `share/beacn.control/Session.qml` resolves it from the shell’s PATH. Both read newline-delimited snapshots. Keep one client per open panel, send `close` on exit and handle a rapid reopen. Preserve explicit line flushing in `core/main.rs`.
+- Never let the shell hold what a helper writes without a limit. `share/beacn.control/Lines.qml` gives up on a line over 1 MiB or one not finished within 5 s. `Session.qml` gives a closing helper 2 s, then stops it, and kills it 4 s later. `tests/bar-session.sh` runs the panel against helpers that flood, stall and ignore both `close` and the signal.
 - `share/beacn.control/UsbPresence.qml` tracks seat changes without polling. Keep the icon available until both the Mic and Mix are gone. Handle transient model resets without closing the panel. The desktop client watches for socket creation after a failed connection and exits on a confirmed final unplug.
 
 ## Verify both hosts

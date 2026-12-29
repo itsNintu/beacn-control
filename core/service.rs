@@ -11,6 +11,7 @@ use anyhow::{Context, Result, ensure};
 use crossbeam_channel::{Receiver, Sender, after, bounded, never, select, unbounded};
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     collections::HashMap,
     env,
     fs::{self, File},
@@ -45,17 +46,35 @@ pub fn reply(result: Result<()>, model: &Model) -> Value {
     }
     value
 }
+/// The same line in ASCII. The dropdown reads the pipe in pieces and decodes
+/// each by itself, so none may end inside a character.
+pub fn ascii(line: &str) -> Cow<'_, str> {
+    if line.is_ascii() {
+        return Cow::Borrowed(line);
+    }
+    let mut out = String::with_capacity(line.len() * 2);
+    for character in line.chars() {
+        if character.is_ascii() {
+            out.push(character);
+            continue;
+        }
+        for unit in character.encode_utf16(&mut [0; 2]) {
+            out.push_str(&format!("\\u{unit:04x}"));
+        }
+    }
+    Cow::Owned(out)
+}
 pub fn demo() -> Result<()> {
     let mut model = Model::new(true)?;
     let mut out = io::stdout().lock();
-    writeln!(out, "{}", model.snapshot())?;
+    writeln!(out, "{}", ascii(&model.snapshot().to_string()))?;
     for request in io::stdin().lock().lines() {
         let line = request?;
         if line == "close" {
             break;
         }
         let result = parse(&line).and_then(|cmd| model.apply(cmd));
-        writeln!(out, "{}", reply(result, &model))?;
+        writeln!(out, "{}", ascii(&reply(result, &model).to_string()))?;
         out.flush()?;
     }
     Ok(())
@@ -381,4 +400,20 @@ pub fn serve(demo: bool) -> Result<()> {
     drop(hardware);
     let _ = fs::remove_file(socket()?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_in_ascii_reads_the_same() {
+        let value = json!({"label": "B\u{fc}ro \u{1f600} \"\\"});
+        let line = value.to_string();
+        let plain = ascii(&line);
+        assert!(!line.is_ascii() && plain.is_ascii());
+        assert_eq!(plain, r#"{"label":"B\u00fcro \ud83d\ude00 \"\\"}"#);
+        assert_eq!(serde_json::from_str::<Value>(&plain).unwrap(), value);
+        assert!(matches!(ascii("{}"), Cow::Borrowed(_)));
+    }
 }
